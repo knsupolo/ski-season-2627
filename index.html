@@ -103,7 +103,6 @@
     #vivaldiMap { height: 270px; width: 100%; border-radius: 0.75rem; z-index: 10; }
     .leaflet-container { background: #0f172a; }
 
-    /* 끊김 없이 왼쪽으로 나가자마자 오른쪽 끝에서 바로 이어 들어오는 무한 전광판 */
     .marquee-wrap {
       background-color: var(--ticker-bg);
       color: var(--ticker-text);
@@ -271,7 +270,6 @@
         </div>
       </div>
 
-      <!-- 3번째 줄: 끊김 없이 바로 오른쪽 끝에서 이어 들어오는 무한 전광판 티커 -->
       <div class="marquee-wrap py-1 text-[11px] font-bold">
         <div class="marquee-track">
           <span id="resortHoursMarqueeText1" class="pr-12">⛷️ [비발디파크 스키장] 11/27(금) 개장 · 주간 09:00~17:30 · 정설 17:30~19:00 · 야간 19:00~23:00 · 심야스키(23:00~03:00) 12/18(금) 오픈</span>
@@ -284,31 +282,40 @@
     <main class="max-w-lg md:max-w-5xl mx-auto px-3.5 md:px-6 pt-3">
 
       <!-- ========================================================= -->
-      <!-- TAB 0: 초슬림 압축 홈 대시보드 (v6.5) -->
+      <!-- TAB 0: 홈 대시보드 (v6.6: 대형 멀티 시계 위젯 5종 전환) -->
       <!-- ========================================================= -->
       <section id="tab-home" class="tab-panel space-y-2.5">
 
-        <!-- 1. 상단 2단 통합 카드: [좌: D-Day +N + 24시간 실시간 시계 + 방문횟수/액션] / [우: 2x2 꽉 찬 시즌패스 카드] -->
+        <!-- 1. 상단 2단 통합 카드: [좌: D-Day +N + 대형 멀티 시계 위젯(5종) + 액션] / [우: 2x2 꽉 찬 시즌패스 카드] -->
         <div class="glass-card rounded-3xl p-4 shadow-xl">
           <div class="grid grid-cols-12 gap-3 items-stretch">
-            <!-- 좌측 7칸: 개장 정보 & 24시간 초단위 실시간 시계 & 퀵 버튼 -->
+            <!-- 좌측 7칸: 개장 D-Day + 대형 멀티 시계 위젯(남은 공간 꽉 채움) + 퀵 버튼 -->
             <div class="col-span-7 flex flex-col justify-between space-y-2">
               <div>
-                <div class="flex items-center space-x-1.5">
-                  <p id="openingDateLabel" class="text-[11px] font-bold text-t-muted truncate">26.11.27 개장</p>
-                  <button onclick="editOpeningDate()" class="text-[10px] font-bold text-t-accent underline shrink-0">수정</button>
+                <div class="flex items-center justify-between gap-1">
+                  <div class="flex items-center space-x-1.5 min-w-0">
+                    <p id="openingDateLabel" class="text-[11px] font-bold text-t-muted truncate">26.11.27 개장</p>
+                    <button onclick="editOpeningDate()" class="text-[10px] font-bold text-t-accent underline shrink-0">수정</button>
+                  </div>
+                  <span id="homeVisitSummary" class="text-[10px] font-black px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shrink-0">방문 0회</span>
                 </div>
-                <h2 id="openingDdayHero" class="text-xl sm:text-2xl font-black text-t-main mt-0.5 tracking-tight leading-tight">26/27 D-Day +2</h2>
-                <!-- 24시간제 초 단위 실시간 디지털 시계 -->
-                <div class="flex items-center space-x-2 mt-1.5">
-                  <span id="liveDigitalClock" class="font-mono text-sm font-black px-2 py-0.5 rounded-lg sub-box text-t-accent tracking-wider">00:00:00</span>
-                  <span id="homeVisitSummary" class="text-[11px] font-black px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">방문 1회</span>
-                </div>
+                <h2 id="openingDdayHero" class="text-xl sm:text-2xl font-black text-t-main mt-0.5 tracking-tight leading-tight">26/27 D-Day +3</h2>
               </div>
 
-              <!-- 퀵 유틸리티 아이콘 3종 (온라인캠·운영 / 차량설정 / 공식가이드맵) -->
-              <div class="flex items-center space-x-1.5 pt-1">
-                <a href="https://www.sonohotelsresorts.com/skiboard/status" target="_blank" rel="noopener noreferrer" class="flex-1 h-9 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-black flex items-center justify-center space-x-1 active:scale-95">
+              <!-- 대형 멀티 시계 위젯 (터치 시 5가지 스타일 전환: 전자시계 / 아날로그 / 혼합 / 한글 / 듀얼바늘) -->
+              <div onclick="cycleClockWidgetStyle()" title="터치하여 시계 스타일 전환 (5종)" class="flex-1 min-h-[82px] rounded-2xl sub-box px-3 py-2 flex flex-col items-center justify-center relative cursor-pointer active:scale-98 transition border border-sky-500/25">
+                <div class="w-full flex items-center justify-between mb-1">
+                  <span id="clockStyleBadge" class="text-[9px] font-black px-1.5 py-0.5 rounded bg-sky-500/20 text-t-accent">전자시계</span>
+                  <span class="text-[9px] text-t-muted flex items-center space-x-0.5">
+                    <i data-lucide="refresh-cw" class="w-2.5 h-2.5"></i><span>스타일전환</span>
+                  </span>
+                </div>
+                <div id="multiClockContainer" class="w-full flex-1 flex items-center justify-center"></div>
+              </div>
+
+              <!-- 퀵 유틸리티 아이콘 3종 -->
+              <div class="flex items-center space-x-1.5">
+                <a href="https://www.sonohotelsresorts.com/skiboard/status" target="_blank" rel="noopener noreferrer" class="flex-1 h-9 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-400 text-[10px] font-black flex items-center justify-center space-x-1 active:scale-95">
                   <i data-lucide="video" class="w-3.5 h-3.5"></i>
                   <span>캠·운영</span>
                 </a>
@@ -321,7 +328,7 @@
               </div>
             </div>
 
-            <!-- 우측 5칸: 시즌패스 실물 카드 보기 2x2 꽉 찬 둥근 네모 사진 그리드 (이름 텍스트 제거) -->
+            <!-- 우측 5칸: 시즌패스 실물 카드 보기 2x2 꽉 찬 둥근 네모 사진 그리드 -->
             <div class="col-span-5 flex flex-col justify-between">
               <div class="flex items-center justify-between mb-1">
                 <span class="text-[10px] font-black text-t-sub flex items-center space-x-1">
@@ -336,7 +343,6 @@
 
         <!-- 2. 중단 2열 분할 위젯: [좌: 다음 예정 출격 일정] / [우: 오늘·내일 슬로프 기상] -->
         <div class="grid grid-cols-12 gap-2.5 items-stretch">
-          <!-- 좌측 7칸: 다음 예정 출격 일정 (최대 3건) -->
           <div class="col-span-7 glass-card rounded-2xl p-3 shadow-lg flex flex-col justify-between">
             <div class="flex items-center justify-between mb-1.5">
               <span class="text-[11px] font-black text-t-sub">📅 다음 출격 일정</span>
@@ -345,7 +351,6 @@
             <div id="homeNextTripsList" class="space-y-1 flex-1 flex flex-col justify-center"></div>
           </div>
 
-          <!-- 우측 5칸: 슬로프 기상 예보 (오늘 · 내일 2일 컴팩트) -->
           <div class="col-span-5 glass-card rounded-2xl p-3 shadow-lg flex flex-col justify-between">
             <div class="flex items-center justify-between mb-1.5">
               <span class="text-[11px] font-black text-t-sub">❄️ 슬로프 기상</span>
@@ -380,7 +385,7 @@
           </div>
         </div>
 
-        <!-- 4. 홈 최하단 푸터: 위아래 간격 축소한 슬림 부대시설 아이콘 5종 + 주소 -->
+        <!-- 4. 홈 최하단 푸터: 슬림 부대시설 아이콘 5종 + 주소 -->
         <footer class="pt-1 pb-2 space-y-1.5">
           <div class="grid grid-cols-5 gap-1.5">
             <a href="tel:033-439-8490" class="py-1.5 px-1 rounded-xl glass-card flex flex-col items-center justify-center space-y-0.5 active:scale-95">
@@ -420,7 +425,6 @@
       <section id="tab-ops" class="tab-panel hidden grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
 
         <div class="space-y-3.5">
-          <!-- 기상 카드 -->
           <div class="glass-card rounded-2xl p-4 shadow-xl">
             <div class="flex items-center justify-between mb-2.5">
               <div class="flex items-center space-x-2">
@@ -448,7 +452,6 @@
             <p id="weatherUpdatedAt" class="text-[10px] text-t-muted text-right mt-1.5">기준: 설정된 스키장 좌표</p>
           </div>
 
-          <!-- 전 슬로프(9면) 실시간 오픈·미오픈 현황 보드 (테마별 고대비 시인성 개선) -->
           <div class="glass-card rounded-2xl p-4 shadow-xl space-y-2.5">
             <div class="flex items-center justify-between gap-2">
               <div class="flex items-center space-x-2">
@@ -464,7 +467,6 @@
             <div id="slopeOpenStatusBoard" class="grid grid-cols-3 gap-2"></div>
           </div>
 
-          <!-- 슬로프 난이도 분류 & 아이별 레벨 추천 -->
           <div class="glass-card rounded-2xl overflow-hidden shadow-lg">
             <button type="button" onclick="toggleAccordion('acc-slope')" class="touch-btn w-full px-4 py-3.5 flex items-center justify-between text-left">
               <div class="flex items-center space-x-2">
@@ -495,7 +497,6 @@
         </div>
 
         <div class="space-y-3.5">
-          <!-- 수원 출발 시간 예측기 -->
           <div class="glass-card rounded-2xl overflow-hidden shadow-lg">
             <button type="button" onclick="toggleAccordion('acc-arrival')" class="touch-btn w-full px-4 py-3.5 flex items-center justify-between text-left">
               <div class="flex items-center space-x-2">
@@ -524,7 +525,6 @@
             </div>
           </div>
 
-          <!-- 리조트 지도 · 내 위치 & 공식 가이드맵 & 온라인캠 -->
           <div class="glass-card rounded-2xl overflow-hidden shadow-lg">
             <button type="button" onclick="toggleAccordion('acc-map', true)" class="touch-btn w-full px-4 py-3.5 flex items-center justify-between text-left">
               <div class="flex items-center space-x-2">
@@ -558,7 +558,7 @@
       </section>
 
       <!-- ========================================================= -->
-      <!-- TAB 2: 일정·장비 -->
+      <!-- TAB 2: 일정·장비 (날짜 터치 시 팝업 모달로 예정/확정/완료/삭제 입력) -->
       <!-- ========================================================= -->
       <section id="tab-gear" class="tab-panel hidden grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
 
@@ -580,23 +580,11 @@
             </div>
           </div>
 
-          <div class="mb-3 p-2.5 rounded-xl sub-box">
-            <div class="flex items-center justify-between mb-1.5">
-              <span class="text-[11px] font-bold text-t-sub">동행 자녀 선택 <span class="text-t-accent">(모두 해제 시 아빠 단독)</span></span>
-              <div class="space-x-2">
-                <button onclick="clearKidsCrewSoloDad()" class="text-[10px] font-bold text-amber-400 underline">아빠 단독</button>
-                <button onclick="selectAllKidsCrew()" class="text-[10px] font-bold text-t-muted underline">3명 전원</button>
-              </div>
-            </div>
-            <div class="grid grid-cols-3 gap-2" id="activeCrewSelector"></div>
-            <p id="crewWarningTip" class="text-[11px] text-sky-400 font-semibold mt-1.5"></p>
-          </div>
-
-          <div class="flex items-center justify-between text-[10px] mb-1.5 px-1 text-t-muted">
+          <div class="flex items-center justify-between text-[10px] mb-2 px-1 text-t-muted">
             <div class="flex items-center space-x-2">
               <span class="flex items-center space-x-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span><span>예정</span></span>
               <span class="flex items-center space-x-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>확정</span></span>
-              <span class="flex items-center space-x-1"><span class="w-2 h-2 rounded-full bg-sky-400"></span><span>완료</span></span>
+              <span class="flex items-center space-x-1"><span class="w-2 h-2 rounded-full bg-sky-400"></span><span>완료(방문반영)</span></span>
             </div>
             <div id="calendarLegendKids" class="flex items-center space-x-1"></div>
           </div>
@@ -606,7 +594,7 @@
           </div>
 
           <div id="calendarGrid" class="grid grid-cols-7 gap-1 mt-1"></div>
-          <div id="selectedDateTimeLogBox" class="mt-3 p-3 rounded-xl sub-box space-y-2.5 border border-sky-500/30"></div>
+          <p class="text-[10px] text-t-muted text-center mt-2">💡 달력의 날짜를 누르면 일정 등록·수정·삭제 팝업이 열립니다.</p>
           <div id="upcomingScheduleList" class="mt-3 pt-2.5 border-t border-slate-700/30 space-y-1.5"></div>
         </div>
 
@@ -624,7 +612,7 @@
       </section>
 
       <!-- ========================================================= -->
-      <!-- TAB 3: 혜택·가계부 -->
+      <!-- TAB 3: 혜택·가계부 (오션월드 ~12/5 18시 운영시간 + 실주유 연비 역산기 + 일별/월별 합계) -->
       <!-- ========================================================= -->
       <section id="tab-benefits" class="tab-panel hidden grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
 
@@ -647,8 +635,9 @@
               <div class="p-3 rounded-xl sub-box flex flex-col justify-between">
                 <div>
                   <span class="text-[10px] font-bold text-cyan-400 block">무제한 · 타월 1장</span>
-                  <h4 class="text-xs font-black text-t-main mt-0.5">🏊 오션월드 이용</h4>
-                  <span class="text-[10px] text-t-muted block mt-0.5">⏰ 주중 10~18시 / 주말 09~19시</span>
+                  <h4 class="text-xs font-black text-t-main mt-0.5">🏊 오션월드 · 찜질방</h4>
+                  <span class="text-[10px] text-amber-400 font-bold block mt-0.5">⏰ 10:00~18:00 (~12/5까지)</span>
+                  <span class="text-[9px] text-t-muted block">※ 정설(17:30) 후 이용불가 · B1사우나(7955) 추천</span>
                   <p id="count-oceanworld" class="text-xs font-black text-cyan-400 mt-1">누적 0회</p>
                 </div>
                 <div class="flex space-x-1.5 mt-2">
@@ -672,7 +661,6 @@
             </div>
           </div>
 
-          <!-- 스노위랜드 운영·요금·신장별 탑승 기준표 -->
           <div class="glass-card rounded-2xl overflow-hidden shadow-lg">
             <button type="button" onclick="toggleAccordion('acc-snowyland-guide')" class="touch-btn w-full px-4 py-3.5 flex items-center justify-between text-left">
               <div class="flex items-center space-x-2">
@@ -718,7 +706,7 @@
             <button type="button" onclick="toggleAccordion('acc-budget')" class="touch-btn w-full px-4 py-3.5 flex items-center justify-between text-left">
               <div class="flex items-center space-x-2">
                 <i data-lucide="wallet" class="w-4 h-4 text-emerald-400"></i>
-                <span class="text-xs font-black text-t-main">주행거리(km) · 유류비/톨비 & 스키 가계부</span>
+                <span class="text-xs font-black text-t-main">주행거리(km) · 실주유 연비 & 스키 가계부</span>
               </div>
               <div class="flex items-center space-x-2">
                 <span id="budgetHeaderChip" class="text-[11px] font-black text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded">0km · 0만</span>
@@ -727,6 +715,7 @@
             </button>
 
             <div id="acc-budget" class="accordion-body hidden px-4 pb-4 pt-2 border-t border-slate-700/30 space-y-3">
+              <!-- 주행거리 & 실주유 연비 역산기 -->
               <div class="p-3 rounded-xl sub-box space-y-2.5">
                 <div class="flex items-center justify-between">
                   <span id="kmRouteTitle" class="text-xs font-black text-t-accent">🚗 수원 ↔ 비발디 왕복 거리 적립</span>
@@ -747,20 +736,56 @@
                   </div>
                 </div>
 
-                <div class="pt-2 border-t border-slate-700/30 space-y-1.5">
-                  <p id="fuelTollCalcInfo" class="text-[10px] text-t-muted"></p>
-                  <p class="text-[9px] text-t-muted">※ 3자녀 이상 20% 할인 (토·일·법정공휴일 재정고속도로 한정, ~2029.08.21)</p>
+                <!-- 실측 유류비(단가 1,819원 / 연비 15.25km/L 기준) 원클릭 + 실주유 연비 역산 토글 -->
+                <div class="pt-2 border-t border-slate-700/30 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <p id="fuelTollCalcInfo" class="text-[10px] text-t-sub font-bold"></p>
+                    <button type="button" onclick="toggleFuelCalcPanel()" class="text-[10px] font-black text-t-accent underline shrink-0">⛽ 실주유 연비역산</button>
+                  </div>
+
+                  <!-- 접이식 실주유 연비 역산기 -->
+                  <div id="fuelCalcPanel" class="hidden p-2.5 rounded-xl input-box space-y-2 text-[11px]">
+                    <p class="font-black text-amber-400">⛽ 주유 영수증 기반 실제 연비 역산</p>
+                    <div class="grid grid-cols-2 gap-1.5">
+                      <div>
+                        <label class="text-[9px] text-t-muted block">주유 금액(원)</label>
+                        <input id="fcAmount" type="number" value="70000" oninput="previewReverseFuelEff()" class="w-full sub-box rounded-lg px-2 py-1 text-xs font-bold" />
+                      </div>
+                      <div>
+                        <label class="text-[9px] text-t-muted block">휘발유 단가(원/L)</label>
+                        <input id="fcPrice" type="number" value="1819" oninput="previewReverseFuelEff()" class="w-full sub-box rounded-lg px-2 py-1 text-xs font-bold" />
+                      </div>
+                      <div>
+                        <label class="text-[9px] text-t-muted block">실 주행거리(km)</label>
+                        <input id="fcDrivenKm" type="number" value="360" oninput="previewReverseFuelEff()" class="w-full sub-box rounded-lg px-2 py-1 text-xs font-bold" />
+                      </div>
+                      <div>
+                        <label class="text-[9px] text-t-muted block">주행가능거리 변화(전→후)</label>
+                        <div class="flex items-center space-x-1">
+                          <input id="fcRangeBefore" type="number" value="120" oninput="previewReverseFuelEff()" class="w-1/2 sub-box rounded-lg px-1.5 py-1 text-xs font-bold" />
+                          <span>→</span>
+                          <input id="fcRangeAfter" type="number" value="347" oninput="previewReverseFuelEff()" class="w-1/2 sub-box rounded-lg px-1.5 py-1 text-xs font-bold" />
+                        </div>
+                      </div>
+                    </div>
+                    <div class="flex items-center justify-between pt-1">
+                      <span id="fcPreviewResult" class="text-[10px] font-black text-emerald-400">역산 연비: 15.25 km/L (왕복 26,240원)</span>
+                      <button type="button" onclick="applyReversedFuelStats()" class="px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 font-black text-[10px]">차량연비 적용</button>
+                    </div>
+                  </div>
+
                   <div class="grid grid-cols-2 gap-1.5">
-                    <button type="button" onclick="quickAddFuelToll(true)" class="touch-btn py-2 px-2 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 font-black text-[10px] active:scale-95">
-                      + 주말 왕복 유류·다자녀20%톨비
+                    <button type="button" onclick="quickAddOneTripFuelOnly()" class="touch-btn py-2 px-2 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 font-black text-[10px] active:scale-95">
+                      + 1회 왕복 유류비만 기록
                     </button>
-                    <button type="button" onclick="quickAddFuelToll(false)" class="touch-btn py-2 px-2 rounded-lg input-box text-t-sub font-black text-[10px] active:scale-95">
-                      + 평일 왕복 유류·일반톨비
+                    <button type="button" onclick="presetTollInputFocus()" class="touch-btn py-2 px-2 rounded-lg input-box text-t-sub font-black text-[10px] active:scale-95">
+                      + 하이패스 통행료 직접입력
                     </button>
                   </div>
                 </div>
               </div>
 
+              <!-- 총 누적 예산 -->
               <div class="p-3 rounded-xl sub-box">
                 <div class="flex justify-between items-baseline mb-1">
                   <span class="text-[11px] text-t-muted font-bold">총 누적 지출 (사전장비 + 현장경비)</span>
@@ -775,6 +800,7 @@
                 </div>
               </div>
 
+              <!-- 지출 입력 폼 -->
               <div class="space-y-2 p-3 rounded-xl sub-box">
                 <p class="text-[11px] font-black text-t-main">+ 다녀온 날 경비 기록</p>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -796,7 +822,15 @@
                 </button>
               </div>
 
-              <div id="expenseListContainer" class="space-y-1.5 max-h-52 overflow-y-auto"></div>
+              <!-- 지출 조회 3단 전환 탭 (전체 내역 / 일별 합계 / 월별 합계) -->
+              <div class="space-y-2">
+                <div class="grid grid-cols-3 gap-1.5">
+                  <button type="button" onclick="setExpenseViewMode('ALL')" id="expView-ALL" class="py-1.5 rounded-lg text-[11px] font-black bg-t-accent">전체 내역</button>
+                  <button type="button" onclick="setExpenseViewMode('DAILY')" id="expView-DAILY" class="py-1.5 rounded-lg text-[11px] font-bold sub-box text-t-sub">일별 합계</button>
+                  <button type="button" onclick="setExpenseViewMode('MONTHLY')" id="expView-MONTHLY" class="py-1.5 rounded-lg text-[11px] font-bold sub-box text-t-sub">월별 합계</button>
+                </div>
+                <div id="expenseListContainer" class="space-y-1.5 max-h-56 overflow-y-auto"></div>
+              </div>
             </div>
           </div>
 
@@ -820,11 +854,10 @@
       </section>
 
       <!-- ========================================================= -->
-      <!-- TAB 4: 성장·뱃지 -->
+      <!-- TAB 4: 성장·뱃지 (일기 작성 없는 원터치 코스/열정/노폴/1번넘어짐 적립 + 중복방지) -->
       <!-- ========================================================= -->
       <section id="tab-growth" class="tab-panel hidden grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
 
-        <!-- 좌측 컬럼: 아빠 포함 4인 가족 누적 & 레벨업 뱃지 -->
         <div class="glass-card rounded-2xl p-4 shadow-xl">
           <div class="flex items-center justify-between mb-2.5">
             <div class="flex items-center space-x-2">
@@ -836,20 +869,19 @@
 
           <div id="kidProfileTabsRow" class="grid grid-cols-4 gap-1.5 mb-2.5"></div>
 
-          <p class="text-[10px] text-t-muted mb-2.5">✨ 아빠와 아이들 모두 건당 뱃지가 누적되며 <strong>5개마다 등급(Lv.1→Lv.2→Lv.3→Lv.4)과 색상</strong>이 업그레이드됩니다!</p>
+          <p class="text-[10px] text-t-muted mb-2.5">✨ 일기 없이도 <strong>코스·열정·노폴 뱃지를 직접 터치해 `+1` 적립</strong>할 수 있으며, 5개마다 등급(Lv.1→Lv.4)이 오릅니다!</p>
 
           <div id="kidStatsSummary" class="grid grid-cols-3 gap-2 mb-3"></div>
 
           <div class="flex space-x-1.5 mb-2.5">
             <button onclick="setBadgeCategoryFilter('ALL')" id="bCat-ALL" class="bcat-btn px-2.5 py-1 rounded-lg text-[11px] font-black bg-amber-400 text-slate-950">전체</button>
             <button onclick="setBadgeCategoryFilter('SKILL')" id="bCat-SKILL" class="bcat-btn px-2.5 py-1 rounded-lg text-[11px] font-bold sub-box text-t-sub">🎿 출격·코스</button>
-            <button onclick="setBadgeCategoryFilter('CHAR')" id="bCat-CHAR" class="bcat-btn px-2.5 py-1 rounded-lg text-[11px] font-bold sub-box text-t-sub">💖 칭찬·인성</button>
+            <button onclick="setBadgeCategoryFilter('CHAR')" id="bCat-CHAR" class="bcat-btn px-2.5 py-1 rounded-lg text-[11px] font-bold sub-box text-t-sub">💖 열정·노폴·인성</button>
           </div>
 
           <div id="kidBadgesGrid" class="grid grid-cols-3 gap-2"></div>
         </div>
 
-        <!-- 우측 컬럼: 귀가 후 일기 쓰기/수정 & 지난 일기 피드 -->
         <div class="space-y-3.5">
           <div class="glass-card rounded-2xl overflow-hidden shadow-lg">
             <button type="button" onclick="toggleAccordion('acc-diary-form')" class="touch-btn w-full px-4 py-3.5 flex items-center justify-between text-left">
@@ -858,7 +890,7 @@
                 <span id="diaryFormHeaderTitle" class="text-xs font-black text-t-main">귀가 후 스키 일기 쓰기 & 사진 등록</span>
               </div>
               <div class="flex items-center space-x-2">
-                <span class="text-[10px] font-bold text-indigo-400 bg-indigo-500/15 px-2 py-0.5 rounded">건당 뱃지적립</span>
+                <span class="text-[10px] font-bold text-indigo-400 bg-indigo-500/15 px-2 py-0.5 rounded">선택 기록</span>
                 <i data-lucide="chevron-down" id="icon-acc-diary-form" class="w-4 h-4 text-t-muted transition-transform"></i>
               </div>
             </button>
@@ -885,12 +917,12 @@
               </div>
 
               <div>
-                <label class="text-[10px] font-bold text-t-muted block mb-1">함께 스키 탄 자녀 (모두 해제 시 아빠 단독 출격 · 아빠 뱃지는 항상 적립)</label>
+                <label class="text-[10px] font-bold text-t-muted block mb-1">함께 스키 탄 자녀 (모두 해제 시 아빠 단독 출격)</label>
                 <div class="grid grid-cols-3 gap-1.5" id="diaryMembersChips"></div>
               </div>
 
               <div>
-                <label class="text-[10px] font-bold text-t-muted block mb-1">오늘 완주한 슬로프 (선택 시 아빠 및 동행 자녀 코스완주 뱃지 누적)</label>
+                <label class="text-[10px] font-bold text-t-muted block mb-1">오늘 완주한 슬로프 (달력 완료와 중복 없이 자동 반영)</label>
                 <div id="diarySlopeChips" class="flex flex-wrap gap-1.5"></div>
               </div>
 
@@ -910,7 +942,7 @@
 
               <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 space-y-2">
                 <div class="flex items-center justify-between">
-                  <label class="text-[10px] font-black text-amber-400">💖 칭찬·인성 뱃지 건당 수여 (<span id="awardTargetKidLabel">아빠</span>)</label>
+                  <label class="text-[10px] font-black text-amber-400">💖 열정·노폴·인성 뱃지 원터치 수여 (<span id="awardTargetKidLabel">아빠</span>)</label>
                   <span class="text-[9px] text-t-muted">+1씩 누적</span>
                 </div>
                 <div class="flex flex-wrap gap-1.5" id="charBadgeAwardChips"></div>
@@ -983,6 +1015,71 @@
   </div><!-- /#appMainWrapper -->
 
   <!-- ========================================================= -->
+  <!-- 출격 캘린더 날짜 선택 입력/수정/삭제 팝업 모달 (v6.6 신설) -->
+  <!-- ========================================================= -->
+  <div id="calendarScheduleModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-3xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-700/40 pb-2.5">
+        <div>
+          <span class="text-[10px] font-black px-2 py-0.5 rounded bg-t-accent">출격 일정 관리</span>
+          <h3 id="calModalDateTitle" class="text-base font-black text-t-main mt-1">2026-11-30 일정 설정</h3>
+        </div>
+        <button type="button" onclick="closeCalendarScheduleModal()" class="w-8 h-8 rounded-lg sub-box flex items-center justify-center text-t-muted">✕</button>
+      </div>
+
+      <!-- 1. 진행 상태 선택 (예정 / 출격 확정 / 다녀옴 완료) -->
+      <div class="space-y-1.5">
+        <label class="text-[11px] font-black text-t-sub block">1) 출격 상태 선택 (완료 선택 시 방문횟수 자동 반영)</label>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" onclick="setCalModalStatus('planned')" id="calStBtn-planned" class="touch-btn rounded-xl text-xs font-black border">예정</button>
+          <button type="button" onclick="setCalModalStatus('confirmed')" id="calStBtn-confirmed" class="touch-btn rounded-xl text-xs font-black border">출격 확정</button>
+          <button type="button" onclick="setCalModalStatus('done')" id="calStBtn-done" class="touch-btn rounded-xl text-xs font-black border">다녀옴 완료</button>
+        </div>
+      </div>
+
+      <!-- 2. 동행 인원 선택 (모두 해제 시 아빠 단독) -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between">
+          <label class="text-[11px] font-black text-t-sub">2) 동행 자녀 선택 (아빠 기본 포함)</label>
+          <div class="space-x-2">
+            <button type="button" onclick="setCalModalKidsSolo()" class="text-[10px] font-bold text-amber-400 underline">아빠 단독</button>
+            <button type="button" onclick="setCalModalKidsAll()" class="text-[10px] font-bold text-t-muted underline">3명 전원</button>
+          </div>
+        </div>
+        <div id="calModalKidsGrid" class="grid grid-cols-3 gap-2"></div>
+      </div>
+
+      <!-- 3. 출발·도착 시각 입력 -->
+      <div class="grid grid-cols-2 gap-2">
+        <div class="p-2 rounded-xl input-box space-y-1">
+          <span class="text-[10px] font-bold text-sky-400 block">🚗 수원 출발 시각</span>
+          <input id="calModalDepartInput" type="time" class="w-full bg-transparent text-xs font-black text-t-main outline-none" />
+        </div>
+        <div class="p-2 rounded-xl input-box space-y-1">
+          <span class="text-[10px] font-bold text-emerald-400 block">🏠 집 도착 시각</span>
+          <input id="calModalArriveInput" type="time" class="w-full bg-transparent text-xs font-black text-t-main outline-none" />
+        </div>
+      </div>
+
+      <!-- 4. 메모 -->
+      <div>
+        <label class="text-[10px] font-bold text-t-muted block mb-1">일정 메모 (선택)</label>
+        <input id="calModalNoteInput" type="text" placeholder="예: 야간 스키 / 강습 예약" class="w-full input-box rounded-xl px-3 py-2 text-xs" />
+      </div>
+
+      <!-- 하단 저장 및 삭제 버튼 -->
+      <div class="grid grid-cols-3 gap-2 pt-1">
+        <button type="button" id="calModalDeleteBtn" onclick="deleteCalendarScheduleFromModal()" class="touch-btn rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-400 font-black text-xs active:scale-95">
+          일정 삭제
+        </button>
+        <button type="button" onclick="saveCalendarScheduleFromModal()" class="col-span-2 touch-btn rounded-xl bg-t-accent font-black text-xs shadow-lg active:scale-95">
+          일정 저장하기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
   <!-- B1 지하몰 식음·유희·편의시설 및 구내전화 디렉토리 모달 -->
   <!-- ========================================================= -->
   <div id="b1MallModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
@@ -1020,12 +1117,12 @@
         </div>
         <div class="grid grid-cols-2 gap-2">
           <div>
-            <label class="text-[10px] font-bold text-t-muted block mb-1">평균 연비 (km/L)</label>
-            <input id="vehEffInput" type="number" step="0.1" class="w-full input-box rounded-xl px-3 py-2 font-bold" />
+            <label class="text-[10px] font-bold text-t-muted block mb-1">평균 원정 연비 (km/L)</label>
+            <input id="vehEffInput" type="number" step="0.05" class="w-full input-box rounded-xl px-3 py-2 font-bold" />
           </div>
           <div>
-            <label class="text-[10px] font-bold text-t-muted block mb-1">유류 단가 (원/L)</label>
-            <input id="vehPriceInput" type="number" step="10" class="w-full input-box rounded-xl px-3 py-2 font-bold" />
+            <label class="text-[10px] font-bold text-t-muted block mb-1">휘발유 단가 (원/L)</label>
+            <input id="vehPriceInput" type="number" step="1" class="w-full input-box rounded-xl px-3 py-2 font-bold" />
           </div>
         </div>
         <div class="p-2.5 rounded-xl sub-box text-[11px] text-t-sub">
@@ -1290,11 +1387,11 @@
   </div>
   <script>
     // =========================================================================
-    // 1. 보안 인증 & 세션 토큰 스토리지 & 비식별 기본값 (v6.5)
+    // 1. 보안 인증 & 세션 토큰 스토리지 & 비식별 기본값 (v6.6)
     // =========================================================================
     const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxz_f7IDUyKD6kBcRuRNhygIrbe0Sls40q2Jb4VbT0kpZGJ4Y78DBjpm6zheZJqt3_q/exec';
-    const STORAGE_KEY = 'VIVALDI_2627_FAMILY_SKI_APP_V65';
-    const SNAPSHOT_KEY = 'VIVALDI_2627_AUTO_SNAPSHOTS_V65';
+    const STORAGE_KEY = 'VIVALDI_2627_FAMILY_SKI_APP_V66';
+    const SNAPSHOT_KEY = 'VIVALDI_2627_AUTO_SNAPSHOTS_V66';
     const AUTH_TOKEN_KEY = 'VIVALDI_2627_AUTH_TOKEN';
     const AUTH_EXP_KEY = 'VIVALDI_2627_AUTH_EXPIRES';
 
@@ -1344,39 +1441,180 @@
     let lockCountdownTimer = null;
     let liveClockTimer = null;
 
-    // 24시간제 초 단위 실시간 디지털 시계 갱신
-    function startLiveDigitalClock() {
-      const updateClock = () => {
-        const el = document.getElementById('liveDigitalClock');
-        if (!el) return;
-        const now = new Date();
-        const hh = String(now.getHours()).padStart(2, '0');
-        const mm = String(now.getMinutes()).padStart(2, '0');
-        const ss = String(now.getSeconds()).padStart(2, '0');
-        el.textContent = `${hh}:${mm}:${ss}`;
-      };
-      updateClock();
-      clearInterval(liveClockTimer);
-      liveClockTimer = setInterval(updateClock, 1000);
+    // =========================================================================
+    // 2. 홈 화면 대형 멀티 시계 위젯 (5종: 전자시계 / 아날로그 / 혼합 / 한글 / 듀얼바늘)
+    // =========================================================================
+    const CLOCK_STYLES = [
+      { id: 'digital', label: '전자시계' },
+      { id: 'analog', label: '아날로그' },
+      { id: 'hybrid', label: '혼합형' },
+      { id: 'korean', label: '한글시계' },
+      { id: 'dual', label: '듀얼바늘' }
+    ];
+
+    function cycleClockWidgetStyle() {
+      const curId = state.clockStyle || 'digital';
+      const idx = CLOCK_STYLES.findIndex(x => x.id === curId);
+      const next = CLOCK_STYLES[(idx + 1) % CLOCK_STYLES.length];
+      state.clockStyle = next.id;
+      saveState(false);
+      renderMultiClockWidget();
+      showToast(`🕒 시계 위젯: [${next.label}] 스타일로 변경되었습니다.`);
     }
 
-    // 실제 완료된 방문 횟수 통합 계산 (달력 일정과 일기가 항상 일치하도록 보정)
-    function getCompletedVisitDatesSet(dObj) {
+    function formatKoreanTime(h24, m, s) {
+      const hourWords = ['열두', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한'];
+      const h12 = h24 % 12;
+      const period = h24 < 12 ? '오전' : '오후';
+      const hStr = hourWords[h12] + ' 시';
+
+      const tensWords = ['', '십', '이십', '삼십', '사십', '오십'];
+      const onesWords = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구'];
+      let mStr = '정각';
+      if (m > 0) {
+        const t = Math.floor(m / 10);
+        const o = m % 10;
+        mStr = `${tensWords[t]}${onesWords[o]} 분`;
+      }
+      return { period, mainText: `${hStr} ${mStr}`, subSec: `${String(s).padStart(2, '0')}초` };
+    }
+
+    function buildAnalogSvg(h24, m, s, sizePx = 56, showSecond = true) {
+      const cx = 50, cy = 50;
+      const hDeg = ((h24 % 12) + m / 60) * 30;
+      const mDeg = (m + s / 60) * 6;
+      const sDeg = s * 6;
+      let ticks = '';
+      for (let i = 0; i < 12; i++) {
+        const ang = i * 30;
+        const isMain = i % 3 === 0;
+        ticks += `<line x1="50" y1="${isMain ? 6 : 8}" x2="50" y2="13" stroke="currentColor" stroke-width="${isMain ? 2.5 : 1.5}" stroke-linecap="round" transform="rotate(${ang} 50 50)" opacity="${isMain ? 0.95 : 0.45}" />`;
+      }
+      return `
+        <svg viewBox="0 0 100 100" style="width:${sizePx}px;height:${sizePx}px;" class="text-t-main shrink-0">
+          <circle cx="${cx}" cy="${cy}" r="46" fill="none" stroke="currentColor" stroke-width="3" opacity="0.25" />
+          ${ticks}
+          <line x1="50" y1="50" x2="50" y2="24" stroke="currentColor" stroke-width="4" stroke-linecap="round" transform="rotate(${hDeg} 50 50)" />
+          <line x1="50" y1="50" x2="50" y2="14" stroke="var(--accent)" stroke-width="2.8" stroke-linecap="round" transform="rotate(${mDeg} 50 50)" />
+          ${showSecond ? `<line x1="50" y1="58" x2="50" y2="11" stroke="#fb7185" stroke-width="1.6" stroke-linecap="round" transform="rotate(${sDeg} 50 50)" />` : ''}
+          <circle cx="50" cy="50" r="3.5" fill="var(--accent)" />
+        </svg>
+      `;
+    }
+
+    function buildSecondOnlySvg(s, sizePx = 46) {
+      const sDeg = s * 6;
+      let ticks = '';
+      for (let i = 0; i < 12; i++) {
+        ticks += `<line x1="50" y1="8" x2="50" y2="13" stroke="currentColor" stroke-width="1.6" transform="rotate(${i * 30} 50 50)" opacity="0.5" />`;
+      }
+      return `
+        <svg viewBox="0 0 100 100" style="width:${sizePx}px;height:${sizePx}px;" class="text-t-sub shrink-0">
+          <circle cx="50" cy="50" r="45" fill="none" stroke="#fb7185" stroke-width="2.5" opacity="0.4" />
+          ${ticks}
+          <text x="50" y="72" text-anchor="middle" font-size="18" font-weight="900" fill="currentColor">${String(s).padStart(2, '0')}s</text>
+          <line x1="50" y1="56" x2="50" y2="12" stroke="#fb7185" stroke-width="2.5" stroke-linecap="round" transform="rotate(${sDeg} 50 50)" />
+          <circle cx="50" cy="50" r="3" fill="#fb7185" />
+        </svg>
+      `;
+    }
+
+    function renderMultiClockWidget() {
+      const container = document.getElementById('multiClockContainer');
+      const badge = document.getElementById('clockStyleBadge');
+      if (!container) return;
+
+      const styleId = state.clockStyle || 'digital';
+      const meta = CLOCK_STYLES.find(x => x.id === styleId) || CLOCK_STYLES[0];
+      if (badge) badge.textContent = meta.label;
+
+      const now = new Date();
+      const h = now.getHours();
+      const m = now.getMinutes();
+      const s = now.getSeconds();
+      const hh = String(h).padStart(2, '0');
+      const mm = String(m).padStart(2, '0');
+      const ss = String(s).padStart(2, '0');
+
+      if (styleId === 'digital') {
+        container.innerHTML = `
+          <div class="w-full text-center py-0.5">
+            <div class="font-mono text-2xl sm:text-3xl font-black text-t-accent tracking-wider leading-none">
+              ${hh}:${mm}<span class="text-lg sm:text-xl text-t-main">:${ss}</span>
+            </div>
+          </div>
+        `;
+      } else if (styleId === 'analog') {
+        container.innerHTML = `
+          <div class="flex items-center justify-center py-0.5">
+            ${buildAnalogSvg(h, m, s, 60, true)}
+          </div>
+        `;
+      } else if (styleId === 'hybrid') {
+        container.innerHTML = `
+          <div class="flex items-center justify-center space-x-2.5 w-full">
+            ${buildAnalogSvg(h, m, s, 50, true)}
+            <div class="text-left">
+              <div class="font-mono text-base sm:text-lg font-black text-t-main leading-tight">${hh}:${mm}:${ss}</div>
+              <span class="text-[9px] font-bold text-t-muted">24H HYBRID</span>
+            </div>
+          </div>
+        `;
+      } else if (styleId === 'korean') {
+        const ko = formatKoreanTime(h, m, s);
+        container.innerHTML = `
+          <div class="text-center w-full">
+            <span class="text-[9px] font-black text-t-muted block leading-none">${ko.period} · ${ko.subSec}</span>
+            <div class="text-sm sm:text-base font-black text-t-main mt-1 tracking-tight">${ko.mainText}</div>
+          </div>
+        `;
+      } else if (styleId === 'dual') {
+        container.innerHTML = `
+          <div class="flex items-center justify-center space-x-2.5 w-full">
+            <div class="flex flex-col items-center">
+              ${buildAnalogSvg(h, m, s, 48, false)}
+              <span class="text-[8px] font-bold text-t-muted mt-0.5">시·분</span>
+            </div>
+            <div class="flex flex-col items-center">
+              ${buildSecondOnlySvg(s, 42)}
+              <span class="text-[8px] font-bold text-rose-400 mt-0.5">초(SEC)</span>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function startLiveDigitalClock() {
+      renderMultiClockWidget();
+      clearInterval(liveClockTimer);
+      liveClockTimer = setInterval(renderMultiClockWidget, 1000);
+    }
+
+    // =========================================================================
+    // 3. 중복 없는 방문 횟수 & 슬로프/뱃지 통합 계산 함수
+    // =========================================================================
+    function getCompletedVisitDatesForMember(dObj, member = 'ALL') {
       const set = new Set();
       (dObj.diaries || []).forEach(d => {
-        if (d && d.date) set.add(d.date);
+        if (!d || !d.date) return;
+        if (member === 'ALL' || member === '아빠' || (d.members || []).includes(member)) {
+          set.add(d.date);
+        }
       });
       Object.entries(dObj.schedules || {}).forEach(([dt, info]) => {
-        if (info && info.status === 'done') set.add(dt);
+        if (!info || info.status !== 'done') return;
+        const kids = info.kids || [];
+        if (member === 'ALL' || member === '아빠' || kids.includes(member)) {
+          set.add(dt);
+        }
       });
       return set;
     }
 
-    // 전 슬로프 오픈 보드 (밝은/어두운 10종 테마 모두에서 시인성 확보)
     const RESORT_PRESETS = {
       vivaldi: {
         id: 'vivaldi', shortName: '비발디', fullName: '홍천 비발디파크',
-        lat: 37.6481, lng: 127.6819, roundTripKm: 220, roundTripTollFull: 11200,
+        lat: 37.6481, lng: 127.6819, roundTripKm: 220, roundTripTollFull: 9600,
         hoursTicker: '⛷️ [비발디파크 스키장] 11/27(금) 개장 · 주간 09:00~17:30 · 정설 17:30~19:00 · 야간 19:00~23:00 · 심야스키(23:00~03:00) 12/18(금) 오픈',
         slopes: [
           '발라드(초급)', '블루스(초중급)', '재즈(중급)', '힙합(중급)',
@@ -1408,7 +1646,7 @@
           { key: 'jazz', label: '재즈(중급)', lat: 37.6445, lng: 127.6845, desc: '중급 코스 · 온라인캠 구역' },
           { key: 'summit', label: '⑩정상휴게소', lat: 37.6388, lng: 127.6860, desc: '곤돌라 정상(가족 도보 탑승 가능) · 정상휴게소' },
           { key: 'snowy', label: '⑨스노위랜드', lat: 37.6450, lng: 127.6802, desc: '곤돌라 탑승 · 눈썰매 테마파크(월~목·일 18시/금·토 20시)' },
-          { key: 'ocean', label: '⑧오션월드', lat: 37.6504, lng: 127.6841, desc: '오션월드 게이트 (무제한 무료 · 타월 1장)' },
+          { key: 'ocean', label: '⑧오션월드', lat: 37.6504, lng: 127.6841, desc: '오션월드 게이트 (~12/5 10:00~18:00 운영)' },
           { key: 'sikgaek', label: '⑤식객·한우관', lat: 37.6495, lng: 127.6824, desc: '숯불구이전문점 식객 · 명품한우관' }
         ]
       },
@@ -1559,6 +1797,8 @@
       gasUrl: DEFAULT_GAS_URL,
       lastUpdatedTs: 0,
       uiTheme: 'navy',
+      clockStyle: 'digital',
+      expenseViewMode: 'ALL',
       seasonLabel: '26/27 스키 시즌 정복',
       openingDate: '2026-11-27',
       resortId: 'vivaldi',
@@ -1577,8 +1817,8 @@
       vehicleInfo: {
         carName: '가족용 SUV (예시)',
         tireInfo: '사계절 올웨더 타이어 (예시)',
-        fuelEfficiency: 13.5,
-        fuelPricePerLiter: 1650
+        fuelEfficiency: 15.25,
+        fuelPricePerLiter: 1819
       },
       seasonBudget: 3000000,
       preSeasonFixedSpend: 0,
@@ -1599,9 +1839,10 @@
       expenses: [],
       diaries: [],
       charBadgeCounts: { '아빠': {}, '첫째': {}, '둘째': {}, '셋째': {} },
+      manualSlopeBadgeCounts: { '아빠': {}, '첫째': {}, '둘째': {}, '셋째': {} },
       homeNotices: [
         { id: 'n1', text: '정설 시간(17:30~19:00) 전 슬로프 리프트 운행 중단 · 야간 19:00~23:00 운영', pinned: true },
-        { id: 'n2', text: '헬멧 미착용 시 슬로프 및 리프트 탑승 절대 불가', pinned: false }
+        { id: 'n2', text: '오션월드·찜질방 ~12/5(토)까지 10:00~18:00 운영 (정설 이후 B1 지하 사우나 이용)', pinned: false }
       ],
       nextSeasonMemos: [
         { id: 'm1', text: '자녀 시즌패스 최초 발급 시 신분증 + 가족관계증명서 + 발급비(1인 5만원) 지참 필수', done: false },
@@ -1625,8 +1866,8 @@
 
     function loadLocalCachedState() {
       const raw = safeStorage.get(STORAGE_KEY)
-        || safeStorage.get('VIVALDI_2627_FAMILY_SKI_APP_V64')
-        || safeStorage.get('VIVALDI_2627_FAMILY_SKI_APP_V63');
+        || safeStorage.get('VIVALDI_2627_FAMILY_SKI_APP_V65')
+        || safeStorage.get('VIVALDI_2627_FAMILY_SKI_APP_V64');
       if (!raw) return JSON.parse(JSON.stringify(INITIAL_STATE));
       try {
         return mergeRemoteOrCachedState(JSON.parse(raw));
@@ -1642,8 +1883,10 @@
       const allKeys = ['아빠', ...kidKeys];
 
       const migratedCounts = {};
+      const migratedSlopeCounts = {};
       allKeys.forEach(k => {
         migratedCounts[k] = (p.charBadgeCounts && p.charBadgeCounts[k]) ? { ...p.charBadgeCounts[k] } : {};
+        migratedSlopeCounts[k] = (p.manualSlopeBadgeCounts && p.manualSlopeBadgeCounts[k]) ? { ...p.manualSlopeBadgeCounts[k] } : {};
       });
 
       const notices = Array.isArray(p.homeNotices) && p.homeNotices.length
@@ -1673,17 +1916,26 @@
         ? p.selectedBadgeMember
         : (allKeys.includes(p.selectedKid) ? p.selectedKid : '아빠');
 
+      const mergedVehicle = { ...INITIAL_STATE.vehicleInfo, ...(p.vehicleInfo || {}) };
+      if (!p.vehicleInfo || p.vehicleInfo.fuelPricePerLiter === 1650) {
+        mergedVehicle.fuelPricePerLiter = 1819;
+        mergedVehicle.fuelEfficiency = 15.25;
+      }
+
       return {
         ...JSON.parse(JSON.stringify(INITIAL_STATE)),
         ...p,
         gasUrl: p.gasUrl || DEFAULT_GAS_URL,
+        clockStyle: p.clockStyle || 'digital',
+        expenseViewMode: p.expenseViewMode || 'ALL',
         openSlopes: Array.isArray(p.openSlopes) ? p.openSlopes : ['발라드', '재즈', '테크노'],
         currentTab: 'home',
         selectedBadgeMember: selectedMemberValid,
         kidLevels: p.kidLevels && Object.keys(p.kidLevels).length > 0 ? p.kidLevels : { ...DEFAULT_KID_LEVELS },
         charBadgeCounts: migratedCounts,
+        manualSlopeBadgeCounts: migratedSlopeCounts,
         homeNotices: notices,
-        vehicleInfo: { ...INITIAL_STATE.vehicleInfo, ...(p.vehicleInfo || {}) },
+        vehicleInfo: mergedVehicle,
         profiles: mergedProfiles,
         nextSeasonMemos: Array.isArray(p.nextSeasonMemos) ? p.nextSeasonMemos : JSON.parse(JSON.stringify(INITIAL_STATE.nextSeasonMemos)),
         benefitList: mergedBenefits,
@@ -1692,7 +1944,7 @@
     }
 
     // =========================================================================
-    // 2. 서버 인증 (STATUS / CREATE_PASSWORD / LOGIN / CHANGE_PASSWORD / LOGOUT)
+    // 4. 서버 인증 (STATUS / CREATE_PASSWORD / LOGIN / CHANGE_PASSWORD / LOGOUT)
     // =========================================================================
     async function postToGasApi(bodyObj) {
       const url = (state && state.gasUrl) ? state.gasUrl : DEFAULT_GAS_URL;
@@ -1944,7 +2196,7 @@
     }
 
     // =========================================================================
-    // 3. 자동 스냅샷 & 상태 저장/동기화 엔진
+    // 5. 자동 스냅샷 & 상태 저장/동기화 엔진
     // =========================================================================
     function pushAutoSnapshot(reasonLabel) {
       try {
@@ -2023,7 +2275,7 @@
     }
 
     // =========================================================================
-    // 4. 초슬림 홈 대시보드 (D-Day +N, 2x2 꽉 찬 시즌패스 사진, 좌 출격 / 우 2일 날씨)
+    // 6. 홈 대시보드 (D-Day +N, 멀티 시계 위젯, 2x2 시즌패스 카드, 출격·기상)
     // =========================================================================
     function editOpeningDate() {
       const val = prompt('스키장 공식 개장일(YYYY-MM-DD)을 입력하세요:', state.openingDate || '2026-11-27');
@@ -2069,8 +2321,8 @@
       const v = state.vehicleInfo;
       document.getElementById('vehCarNameInput').value = v.carName || '가족용 SUV';
       document.getElementById('vehTireInput').value = v.tireInfo || '사계절 올웨더 타이어';
-      document.getElementById('vehEffInput').value = v.fuelEfficiency || 13.5;
-      document.getElementById('vehPriceInput').value = v.fuelPricePerLiter || 1650;
+      document.getElementById('vehEffInput').value = v.fuelEfficiency || 15.25;
+      document.getElementById('vehPriceInput').value = v.fuelPricePerLiter || 1819;
       document.getElementById('vehicleModal').classList.remove('hidden');
       lucide.createIcons();
     }
@@ -2080,12 +2332,12 @@
     function saveVehicleModal() {
       state.vehicleInfo.carName = document.getElementById('vehCarNameInput').value.trim() || '가족용 SUV';
       state.vehicleInfo.tireInfo = document.getElementById('vehTireInput').value.trim() || '올웨더 타이어';
-      state.vehicleInfo.fuelEfficiency = Number(document.getElementById('vehEffInput').value) || 13.5;
-      state.vehicleInfo.fuelPricePerLiter = Number(document.getElementById('vehPriceInput').value) || 1650;
+      state.vehicleInfo.fuelEfficiency = Number(document.getElementById('vehEffInput').value) || 15.25;
+      state.vehicleInfo.fuelPricePerLiter = Number(document.getElementById('vehPriceInput').value) || 1819;
       saveState();
       closeVehicleModal();
       renderBudget();
-      showToast('차량 및 타이어·유류 설정이 저장되었습니다.');
+      showToast('차량 및 연비·유류 단가가 저장되었습니다.');
     }
 
     function addHomeNotice() {
@@ -2131,7 +2383,6 @@
       const todayMidnight = new Date(nowDt.getFullYear(), nowDt.getMonth(), nowDt.getDate());
       const diffDays = Math.round((todayMidnight - openDt) / (1000 * 60 * 60 * 24));
 
-      // 시즌 연도 접두어(예: 26/27) + D-Day +N 표기
       const seasonPrefixMatch = (dObj.seasonLabel || '26/27').match(/^\d{2}\/\d{2}/);
       const seasonPrefix = seasonPrefixMatch ? seasonPrefixMatch[0] : '26/27';
       const heroEl = document.getElementById('openingDdayHero');
@@ -2143,10 +2394,9 @@
         heroEl.textContent = `${seasonPrefix} D-Day +${diffDays}`;
       }
 
-      const doneDates = getCompletedVisitDatesSet(dObj);
+      const doneDates = getCompletedVisitDatesForMember(dObj, 'ALL');
       document.getElementById('homeVisitSummary').textContent = `방문 ${doneDates.size}회`;
 
-      // 중단 좌측: 다음 예정 출격일 최대 3건 (컴팩트 리스트)
       const futurePlanned = Object.entries(dObj.schedules || {})
         .filter(([dt, info]) => dt >= todayIsoGlobal && info.status !== 'done')
         .sort((a, b) => a[0].localeCompare(b[0]))
@@ -2177,7 +2427,6 @@
         }).join('');
       }
 
-      // 우측 2x2 둥근 네모 안에 이름·동그라미 없이 사진 꽉 채우기
       const members4 = getAllMembersList();
       document.getElementById('homeQuickPassBar').innerHTML = members4.map(m => {
         const prof = state.profiles[m] || {};
@@ -2211,7 +2460,7 @@
     }
 
     // =========================================================================
-    // 5. 상단 헤더 & 10종 테마 & 5탭 제어
+    // 7. 상단 헤더 & 10종 테마 & 5탭 제어
     // =========================================================================
     function applyUiTheme(themeName) {
       state.uiTheme = themeName;
@@ -2251,7 +2500,6 @@
       document.getElementById('headerSeasonTitle').textContent = d.seasonLabel || '26/27 스키 시즌 정복';
       document.getElementById('headerResortBadge').textContent = resort.shortName;
 
-      // 끊김 없는 무한 루프 티커 양쪽 스팬 동기화
       const tickerStr = resort.hoursTicker || RESORT_PRESETS.vivaldi.hoursTicker;
       const t1 = document.getElementById('resortHoursMarqueeText1');
       const t2 = document.getElementById('resortHoursMarqueeText2');
@@ -2326,7 +2574,7 @@
     }
 
     // =========================================================================
-    // 6. TAB 1: 날씨(홈 오늘·내일 2일 연동) + 전 슬로프 오픈 보드(시인성 개선)
+    // 8. TAB 1: 날씨 + 전 슬로프 오픈 보드 + 출발시간 + 지도
     // =========================================================================
     function toggleSlopeOpenStatus(slopeName) {
       if (viewingArchiveIndex !== null) return;
@@ -2356,7 +2604,6 @@
       const boardEl = document.getElementById('slopeOpenStatusBoard');
       if (!boardEl) return;
 
-      // 밝은 테마(화이트·라벤더·크림그린)와 어두운 테마 모두에서 글자가 또렷하도록 text-t-main 적용
       boardEl.innerHTML = items.map(it => {
         const isOpen = openList.includes(it.name);
         if (isOpen) {
@@ -2436,7 +2683,6 @@
       const labels = ['오늘', '내일', '모레', '3일후'];
       const emojis = c => [71,73,75,77,85,86].includes(c) ? '🌨️' : [51,53,55,61,63,65,80,81,82].includes(c) ? '🌧️' : [1,2,3].includes(c) ? '⛅' : '☀️';
 
-      // 홈 화면 위젯 B: 오늘 · 내일 2일 슬림 기상 예보
       const home2Grid = document.getElementById('homeTwoDayWeatherGrid');
       if (home2Grid) {
         home2Grid.innerHTML = d.time.slice(0, 2).map((dtStr, i) => {
@@ -2678,57 +2924,11 @@
     }
 
     // =========================================================================
-    // 7. TAB 2: 출격 캘린더 + 타임로그 + 장비 스펙 (방문 횟수 정합성 유지)
+    // 9. TAB 2: 출격 캘린더 + 날짜 터치 시 입력/수정/삭제 팝업 모달 (v6.6)
     // =========================================================================
-    function toggleActiveKid(kidId) {
-      const idx = state.activeKids.indexOf(kidId);
-      if (idx >= 0) state.activeKids.splice(idx, 1);
-      else state.activeKids.push(kidId);
-      saveState();
-      renderCrewSelector();
-      renderSlopeGuide();
-    }
-
-    function clearKidsCrewSoloDad() {
-      state.activeKids = [];
-      saveState();
-      renderCrewSelector();
-      renderSlopeGuide();
-      showToast('🏂 아빠 단독 출격 모드로 선택되었습니다.');
-    }
-
-    function selectAllKidsCrew() {
-      state.activeKids = [...getKidIdsList()];
-      saveState();
-      renderCrewSelector();
-      renderSlopeGuide();
-    }
-
-    function renderCrewSelector() {
-      const kidsMeta = getKidsMetaList();
-      document.getElementById('activeCrewSelector').innerHTML = kidsMeta.map(k => {
-        const active = state.activeKids.includes(k.id);
-        return `
-          <button onclick="toggleActiveKid('${k.id}')" class="touch-btn rounded-xl text-xs font-black border transition flex items-center justify-center space-x-1.5 ${
-            active ? `${k.activeCls} shadow-md` : 'input-box text-t-muted'
-          }">
-            <span class="px-1.5 py-0.5 rounded bg-black/20 text-[10px]">${k.short}</span>
-            <span class="truncate">${k.label}</span>
-          </button>
-        `;
-      }).join('');
-
-      const legendEl = document.getElementById('calendarLegendKids');
-      if (legendEl) {
-        legendEl.innerHTML = `<span class="px-1 rounded bg-sky-500 text-slate-950 font-black text-[9px]">아빠</span>` +
-          kidsMeta.map(k => `<span class="px-1 rounded font-black text-[9px] ${k.badgeCls}">${k.short}</span>`).join('');
-      }
-
-      const tipEl = document.getElementById('crewWarningTip');
-      tipEl.textContent = state.activeKids.length === 0
-        ? '🏂 현재 선택: [아빠 단독 출격] (자녀 미동행)'
-        : `👨‍👧‍👦 현재 선택: 아빠 + ${state.activeKids.join(' · ')}`;
-    }
+    let modalEditingDate = '';
+    let modalSelectedStatus = 'planned';
+    let modalSelectedKids = [];
 
     function goCalendarToday() {
       const now = new Date();
@@ -2748,77 +2948,135 @@
 
     function onCalendarDateTap(dateStr) {
       state.selectedCalDate = dateStr;
-      if (viewingArchiveIndex !== null) { renderCalendar(); return; }
-      const cur = state.schedules[dateStr];
-      if (!cur) {
-        state.schedules[dateStr] = {
-          status: 'planned',
-          kids: [...state.activeKids],
-          departTime: state.departureTime || '06:30',
-          arriveHomeTime: '',
-          note: ''
-        };
-        const who = state.activeKids.length === 0 ? '아빠 단독' : `아빠+${state.activeKids.join('·')}`;
-        showToast(`${dateStr} [예정] 등록 (${who})`);
-      } else if (cur.status === 'planned') {
-        state.schedules[dateStr].status = 'confirmed';
-        state.schedules[dateStr].kids = [...state.activeKids];
-        showToast(`${dateStr} [출격 확정!]`);
-      } else if (cur.status === 'confirmed') {
-        state.schedules[dateStr].status = 'done';
-        showToast(`${dateStr} [다녀옴 완료]`);
-      } else {
-        delete state.schedules[dateStr];
-        showToast(`${dateStr} 일정을 해제했습니다.`);
+      if (viewingArchiveIndex !== null) {
+        showToast('과거 시즌 열람 중에는 일정을 수정할 수 없습니다.');
+        return;
       }
+      openCalendarScheduleModal(dateStr);
+    }
+
+    function openCalendarScheduleModal(dateStr) {
+      modalEditingDate = dateStr;
+      const existing = state.schedules[dateStr];
+      document.getElementById('calModalDateTitle').textContent = `${dateStr} 출격 일정 설정`;
+
+      modalSelectedStatus = existing ? (existing.status || 'planned') : 'planned';
+      modalSelectedKids = existing
+        ? (existing.kids !== undefined ? [...existing.kids] : (existing.members ? existing.members.filter(x => x !== '아빠') : []))
+        : [...getKidIdsList()];
+
+      document.getElementById('calModalDepartInput').value = existing?.departTime || state.departureTime || '06:30';
+      document.getElementById('calModalArriveInput').value = existing?.arriveHomeTime || '';
+      document.getElementById('calModalNoteInput').value = existing?.note || '';
+
+      const delBtn = document.getElementById('calModalDeleteBtn');
+      if (existing) {
+        delBtn.classList.remove('opacity-40');
+        delBtn.disabled = false;
+      } else {
+        delBtn.classList.add('opacity-40');
+        delBtn.disabled = true;
+      }
+
+      renderCalModalStatusButtons();
+      renderCalModalKidsButtons();
+      document.getElementById('calendarScheduleModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function closeCalendarScheduleModal() {
+      document.getElementById('calendarScheduleModal').classList.add('hidden');
+    }
+
+    function setCalModalStatus(st) {
+      modalSelectedStatus = st;
+      renderCalModalStatusButtons();
+    }
+
+    function renderCalModalStatusButtons() {
+      const styles = {
+        planned: 'border-amber-400 bg-amber-500/25 text-amber-400',
+        confirmed: 'border-emerald-400 bg-emerald-500/25 text-emerald-400',
+        done: 'border-sky-400 bg-sky-500/25 text-sky-400'
+      };
+      ['planned', 'confirmed', 'done'].forEach(k => {
+        const btn = document.getElementById(`calStBtn-${k}`);
+        if (!btn) return;
+        btn.className = modalSelectedStatus === k
+          ? `touch-btn rounded-xl text-xs font-black border-2 ${styles[k]}`
+          : 'touch-btn rounded-xl text-xs font-bold sub-box text-t-muted border border-transparent';
+      });
+    }
+
+    function toggleCalModalKid(kidId) {
+      const idx = modalSelectedKids.indexOf(kidId);
+      if (idx >= 0) modalSelectedKids.splice(idx, 1);
+      else modalSelectedKids.push(kidId);
+      renderCalModalKidsButtons();
+    }
+
+    function setCalModalKidsSolo() {
+      modalSelectedKids = [];
+      renderCalModalKidsButtons();
+    }
+
+    function setCalModalKidsAll() {
+      modalSelectedKids = [...getKidIdsList()];
+      renderCalModalKidsButtons();
+    }
+
+    function renderCalModalKidsButtons() {
+      const kidsMeta = getKidsMetaList();
+      const box = document.getElementById('calModalKidsGrid');
+      if (!box) return;
+      box.innerHTML = kidsMeta.map(k => {
+        const active = modalSelectedKids.includes(k.id);
+        return `
+          <button type="button" onclick="toggleCalModalKid('${k.id}')" class="touch-btn rounded-xl text-xs font-black border transition flex items-center justify-center space-x-1 ${
+            active ? `${k.activeCls} shadow-md` : 'input-box text-t-muted'
+          }">
+            <span class="px-1.5 py-0.5 rounded bg-black/20 text-[10px]">${k.short}</span>
+            <span class="truncate">${k.label}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function saveCalendarScheduleFromModal() {
+      if (!modalEditingDate || viewingArchiveIndex !== null) return;
+      pushAutoSnapshot('달력 일정 저장 전');
+
+      state.schedules[modalEditingDate] = {
+        status: modalSelectedStatus,
+        kids: [...modalSelectedKids],
+        departTime: document.getElementById('calModalDepartInput').value || '',
+        arriveHomeTime: document.getElementById('calModalArriveInput').value || '',
+        note: document.getElementById('calModalNoteInput').value.trim()
+      };
+
       saveState();
+      closeCalendarScheduleModal();
       renderHomeDashboard();
       renderCalendar();
       renderBudget();
+      renderGrowthAndBadges();
+
+      const stLabel = modalSelectedStatus === 'done' ? '다녀옴 완료 (방문횟수 자동 반영)' : (modalSelectedStatus === 'confirmed' ? '출격 확정' : '예정');
+      showToast(`📅 ${modalEditingDate} [${stLabel}] 저장되었습니다.`);
     }
 
-    function onScheduleTimeLiveChange(dateStr, field, value) {
-      if (viewingArchiveIndex !== null) return;
-      if (!state.schedules[dateStr]) {
-        state.schedules[dateStr] = { status: 'confirmed', kids: [...state.activeKids], departTime: '', arriveHomeTime: '', note: '' };
-      }
-      state.schedules[dateStr][field] = value;
-      const sc = state.schedules[dateStr];
-      const durBadge = document.getElementById('timeLogDurationBadge');
-      if (durBadge) {
-        const durText = calcDurationText(sc.departTime, sc.arriveHomeTime);
-        if (durText) {
-          durBadge.textContent = durText;
-          durBadge.classList.remove('hidden');
-        } else {
-          durBadge.classList.add('hidden');
-        }
-      }
-    }
-
-    function commitScheduleTimeLog(dateStr) {
-      if (viewingArchiveIndex !== null) return;
+    function deleteCalendarScheduleFromModal() {
+      if (!modalEditingDate || !state.schedules[modalEditingDate]) return;
+      if (!confirm(`${modalEditingDate} 일정을 삭제하시겠습니까?`)) return;
+      pushAutoSnapshot('달력 일정 삭제 전');
+      delete state.schedules[modalEditingDate];
       saveState();
-      renderUpcomingScheduleListOnly();
-    }
-
-    function setScheduleTimeLogNow(dateStr, field) {
-      const now = new Date();
-      const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-      onScheduleTimeLiveChange(dateStr, field, hhmm);
-      saveState();
-      renderSelectedDateTimeLog();
-      renderUpcomingScheduleListOnly();
-      showToast('현재 시각이 입력되었습니다.');
-    }
-
-    function calcDurationText(t1, t2) {
-      if (!t1 || !t2) return '';
-      const [h1, m1] = t1.split(':').map(Number);
-      const [h2, m2] = t2.split(':').map(Number);
-      let diff = (h2 * 60 + m2) - (h1 * 60 + m1);
-      if (diff < 0) diff += 1440;
-      return `총 ${Math.floor(diff / 60)}시간 ${diff % 60}분 외출`;
+      closeCalendarScheduleModal();
+      renderHomeDashboard();
+      renderCalendar();
+      renderBudget();
+      renderGrowthAndBadges();
+      showToast(`🗑️ ${modalEditingDate} 일정이 삭제되었습니다.`);
     }
 
     function calcHoursNumber(t1, t2) {
@@ -2830,101 +3088,21 @@
       return Math.max(0.5, Math.round((diff / 60) * 10) / 10);
     }
 
-    function renderSelectedDateTimeLog() {
-      const dObj = getActiveData();
-      const dt = state.selectedCalDate || todayIsoGlobal;
-      const sc = (dObj.schedules || {})[dt];
-      const box = document.getElementById('selectedDateTimeLogBox');
-
-      if (!sc) {
-        box.innerHTML = `
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-black text-t-main">📅 ${dt} 출격 타임로그</span>
-            <button onclick="onCalendarDateTap('${dt}')" class="touch-btn px-2.5 py-1 rounded-lg bg-t-accent text-[10px] font-black">+ 이 날짜 출격 등록</button>
-          </div>
-          <p class="text-[11px] text-t-muted">달력에서 날짜를 누르면 출발 시각과 귀가 도착 시각을 기록할 수 있습니다.</p>
-        `;
-        return;
-      }
-
-      const kidsList = sc.kids || [];
-      const crewLabel = kidsList.length === 0 ? '🏂 아빠 단독 출격' : `👨‍👧‍👦 아빠 + ${kidsList.join(' · ')}`;
-      const durText = calcDurationText(sc.departTime, sc.arriveHomeTime);
-
-      box.innerHTML = `
-        <div class="flex items-center justify-between">
-          <div>
-            <span class="text-xs font-black text-t-main">⏱️ ${dt} 출격 타임로그</span>
-            <span class="text-[11px] font-bold text-t-accent ml-1.5">${crewLabel}</span>
-          </div>
-          <span id="timeLogDurationBadge" class="${durText ? '' : 'hidden'} text-[10px] font-black px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400">${durText}</span>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <div class="p-2 rounded-xl input-box space-y-1">
-            <div class="flex items-center justify-between">
-              <span class="text-[10px] font-bold text-sky-400">🚗 수원 출발 시각</span>
-              <button type="button" onclick="setScheduleTimeLogNow('${dt}', 'departTime')" class="text-[10px] font-black text-sky-400 underline">지금 입력</button>
-            </div>
-            <input type="time" value="${sc.departTime || ''}" oninput="onScheduleTimeLiveChange('${dt}', 'departTime', this.value)" onblur="commitScheduleTimeLog('${dt}')" class="w-full bg-transparent text-xs font-black text-t-main outline-none" />
-          </div>
-          <div class="p-2 rounded-xl input-box space-y-1">
-            <div class="flex items-center justify-between">
-              <span class="text-[10px] font-bold text-emerald-400">🏠 집 도착 시각</span>
-              <button type="button" onclick="setScheduleTimeLogNow('${dt}', 'arriveHomeTime')" class="text-[10px] font-black text-emerald-400 underline">지금 입력</button>
-            </div>
-            <input type="time" value="${sc.arriveHomeTime || ''}" oninput="onScheduleTimeLiveChange('${dt}', 'arriveHomeTime', this.value)" onblur="commitScheduleTimeLog('${dt}')" class="w-full bg-transparent text-xs font-black text-t-main outline-none" />
-          </div>
-        </div>
-      `;
-    }
-
-    function renderUpcomingScheduleListOnly() {
-      const dObj = getActiveData();
-      const kidsMeta = getKidsMetaList();
-      const entries = Object.entries(dObj.schedules || {}).sort((a, b) => a[0].localeCompare(b[0]));
-      document.getElementById('upcomingScheduleList').innerHTML = entries.length === 0
-        ? `<p class="text-[11px] text-t-muted text-center">날짜를 탭해 스키장 출격 일정을 표시하세요.</p>`
-        : entries.map(([dt, info]) => {
-            const stBadge = info.status === 'confirmed'
-              ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-black">확정</span>'
-              : info.status === 'done'
-              ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-400 text-[10px] font-black">완료</span>'
-              : '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 text-[10px] font-black">예정</span>';
-            const kidsList = info.kids || [];
-            const whoHtml = kidsList.length === 0
-              ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-black bg-sky-500 text-slate-950">아빠 단독</span>`
-              : `<span class="text-[10px] text-t-muted">아빠+</span>` + kidsList.map(kId => {
-                  const km = kidsMeta.find(x => x.id === kId);
-                  const shortTxt = km ? km.short : (kId.length > 1 ? kId[kId.length - 1] : kId);
-                  const bCls = km ? km.badgeCls : 'bg-indigo-500 text-white';
-                  return `<span class="px-1.5 py-0.5 rounded text-[10px] font-black ${bCls}">${shortTxt}</span>`;
-                }).join(' ');
-            const timeBadge = (info.departTime || info.arriveHomeTime)
-              ? `<span class="text-[10px] text-t-muted ml-1">(${info.departTime || '--:--'}→${info.arriveHomeTime || '--:--'})</span>`
-              : '';
-            return `
-              <div class="flex items-center justify-between text-xs sub-box px-3 py-2 rounded-xl">
-                <div class="flex flex-wrap items-center gap-1.5">
-                  ${stBadge}
-                  <span class="font-bold text-t-main">${dt}</span>
-                  ${whoHtml}
-                  ${timeBadge}
-                </div>
-                <button onclick="onCalendarDateTap('${dt}')" class="text-[11px] text-t-muted underline shrink-0">변경</button>
-              </div>
-            `;
-          }).join('');
-    }
-
     function renderCalendar() {
       const dObj = getActiveData();
       const y = state.calYear;
       const m = state.calMonth;
       document.getElementById('calMonthLabel').textContent = `${y}년 ${m + 1}월`;
 
+      const kidsMeta = getKidsMetaList();
+      const legendEl = document.getElementById('calendarLegendKids');
+      if (legendEl) {
+        legendEl.innerHTML = `<span class="px-1 rounded bg-sky-500 text-slate-950 font-black text-[9px]">아빠</span>` +
+          kidsMeta.map(k => `<span class="px-1 rounded font-black text-[9px] ${k.badgeCls}">${k.short}</span>`).join('');
+      }
+
       const now = new Date();
       const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-      const kidsMeta = getKidsMetaList();
 
       const firstDay = new Date(y, m, 1).getDay();
       const lastDate = new Date(y, m + 1, 0).getDate();
@@ -2935,7 +3113,6 @@
       for (let d = 1; d <= lastDate; d++) {
         const dateStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
         const isToday = dateStr === todayStr;
-        const isSelected = dateStr === state.selectedCalDate;
         const sc = (dObj.schedules || {})[dateStr];
 
         let cls = isToday
@@ -2970,8 +3147,6 @@
           }
         }
 
-        if (isSelected) cls += ' ring-2 ring-white/70';
-
         html += `
           <button onclick="onCalendarDateTap('${dateStr}')" class="h-14 rounded-xl ${cls} flex flex-col items-center justify-center active:scale-90 transition px-0.5">
             <span class="text-xs leading-none">${d}</span>
@@ -2981,8 +3156,40 @@
         `;
       }
       document.getElementById('calendarGrid').innerHTML = html;
-      renderSelectedDateTimeLog();
-      renderUpcomingScheduleListOnly();
+
+      const entries = Object.entries(dObj.schedules || {}).sort((a, b) => a[0].localeCompare(b[0]));
+      document.getElementById('upcomingScheduleList').innerHTML = entries.length === 0
+        ? `<p class="text-[11px] text-t-muted text-center">날짜를 탭해 스키장 출격 일정을 등록하세요.</p>`
+        : entries.map(([dt, info]) => {
+            const stBadge = info.status === 'confirmed'
+              ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-black">확정</span>'
+              : info.status === 'done'
+              ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-400 text-[10px] font-black">완료</span>'
+              : '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 text-[10px] font-black">예정</span>';
+            const kidsList = info.kids || [];
+            const whoHtml = kidsList.length === 0
+              ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-black bg-sky-500 text-slate-950">아빠 단독</span>`
+              : `<span class="text-[10px] text-t-muted">아빠+</span>` + kidsList.map(kId => {
+                  const km = kidsMeta.find(x => x.id === kId);
+                  const shortTxt = km ? km.short : (kId.length > 1 ? kId[kId.length - 1] : kId);
+                  const bCls = km ? km.badgeCls : 'bg-indigo-500 text-white';
+                  return `<span class="px-1.5 py-0.5 rounded text-[10px] font-black ${bCls}">${shortTxt}</span>`;
+                }).join(' ');
+            const timeBadge = (info.departTime || info.arriveHomeTime)
+              ? `<span class="text-[10px] text-t-muted ml-1">(${info.departTime || '--:--'}→${info.arriveHomeTime || '--:--'})</span>`
+              : '';
+            return `
+              <div onclick="onCalendarDateTap('${dt}')" class="flex items-center justify-between text-xs sub-box px-3 py-2 rounded-xl cursor-pointer active:scale-98">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  ${stBadge}
+                  <span class="font-bold text-t-main">${dt}</span>
+                  ${whoHtml}
+                  ${timeBadge}
+                </div>
+                <span class="text-[11px] text-t-accent underline shrink-0">수정</span>
+              </div>
+            `;
+          }).join('');
     }
 
     function renderGearSpecs() {
@@ -3000,7 +3207,7 @@
     }
 
     // =========================================================================
-    // 8. TAB 3: 혜택 스탬프 + 유류·다자녀 20% 톨비 + 가계부
+    // 10. TAB 3: 혜택 스탬프 + 실주유 연비 역산기 + 일별/월별 가계부 (v6.6)
     // =========================================================================
     const THEME_STYLES = {
       amber: { tag: 'text-amber-400', count: 'text-amber-400', active: 'bg-amber-500 border-amber-300 text-slate-950 shadow-md' },
@@ -3146,30 +3353,91 @@
       if (v && !isNaN(Number(v))) { state.seasonBudget = Number(v); saveState(); renderBudget(); }
     }
 
-    function calcFuelAndToll(isWeekend) {
+    function toggleFuelCalcPanel() {
+      const el = document.getElementById('fuelCalcPanel');
+      if (el) {
+        el.classList.toggle('hidden');
+        previewReverseFuelEff();
+      }
+    }
+
+    function previewReverseFuelEff() {
+      const amt = Number(document.getElementById('fcAmount')?.value) || 70000;
+      const price = Number(document.getElementById('fcPrice')?.value) || 1819;
+      const driven = Number(document.getElementById('fcDrivenKm')?.value) || 360;
+      const rBefore = Number(document.getElementById('fcRangeBefore')?.value) || 0;
+      const rAfter = Number(document.getElementById('fcRangeAfter')?.value) || 0;
+
+      const liters = amt / price;
+      const effectiveKm = driven + (rAfter - rBefore);
+      const eff = liters > 0 ? Math.max(1, Math.round((effectiveKm / liters) * 100) / 100) : 15.25;
+      const roundKm = Number(state.roundTripKm) || 220;
+      const oneTripFuel = Math.round((roundKm / eff) * price / 10) * 10;
+
+      const resEl = document.getElementById('fcPreviewResult');
+      if (resEl) {
+        resEl.textContent = `역산 연비: ${eff} km/L (왕복 ${oneTripFuel.toLocaleString()}원)`;
+        resEl.dataset.eff = String(eff);
+        resEl.dataset.price = String(price);
+      }
+    }
+
+    function applyReversedFuelStats() {
+      previewReverseFuelEff();
+      const resEl = document.getElementById('fcPreviewResult');
+      const eff = Number(resEl?.dataset.eff) || 15.25;
+      const price = Number(resEl?.dataset.price) || 1819;
+      state.vehicleInfo.fuelEfficiency = eff;
+      state.vehicleInfo.fuelPricePerLiter = price;
+      saveState();
+      renderBudget();
+      showToast(`✅ 실측 연비 ${eff}km/L · 단가 ${price.toLocaleString()}원/L로 반영되었습니다!`);
+    }
+
+    function calcOneTripFuelCost() {
       const resort = getCurrentResort();
       const v = state.vehicleInfo;
       const km = Number(state.roundTripKm) || resort.roundTripKm || 220;
-      const fuelCost = Math.round((km / (v.fuelEfficiency || 13.5)) * (v.fuelPricePerLiter || 1650) / 100) * 100;
-      const fullToll = resort.roundTripTollFull || 11200;
-      const tollCost = isWeekend ? Math.round(fullToll * 0.8 / 100) * 100 : fullToll;
-      return { fuelCost, tollCost, total: fuelCost + tollCost };
+      const eff = Number(v.fuelEfficiency) || 15.25;
+      const price = Number(v.fuelPricePerLiter) || 1819;
+      return Math.round((km / eff) * price / 10) * 10;
     }
 
-    function quickAddFuelToll(isWeekend) {
+    function quickAddOneTripFuelOnly() {
       if (viewingArchiveIndex !== null) return showToast('과거 시즌 열람 중입니다.');
       const resort = getCurrentResort();
-      const calc = calcFuelAndToll(isWeekend);
+      const fuelCost = calcOneTripFuelCost();
       const date = document.getElementById('expDate').value || todayIsoGlobal;
-      const label = isWeekend
-        ? `${resort.shortName} 주말 왕복 유류·다자녀20%톨비`
-        : `${resort.shortName} 평일 왕복 유류·일반톨비`;
+      const label = `${resort.shortName} 1회 왕복 유류비 (${state.vehicleInfo.fuelEfficiency}km/L)`;
       state.expenses.unshift({
-        id: 'exp_' + Date.now(), date, category: '주유·통행료', item: label, amount: calc.total
+        id: 'exp_' + Date.now(), date, category: '주유·통행료', item: label, amount: fuelCost
       });
       saveState();
       renderBudget();
-      showToast(`${label} (${calc.total.toLocaleString()}원) 기록 완료!`);
+      showToast(`⛽ ${label} (${fuelCost.toLocaleString()}원) 기록 완료!`);
+    }
+
+    function presetTollInputFocus() {
+      const resort = getCurrentResort();
+      document.getElementById('expCategory').value = '주유·통행료';
+      const itemInput = document.getElementById('expItem');
+      const amtInput = document.getElementById('expAmount');
+      itemInput.value = `${resort.shortName} 하이패스 통행료`;
+      amtInput.value = '';
+      amtInput.focus();
+      showToast('실제 청구된 하이패스 통행료 금액을 입력 후 [지출 저장하기]를 눌러주세요.');
+    }
+
+    function setExpenseViewMode(mode) {
+      state.expenseViewMode = mode;
+      ['ALL', 'DAILY', 'MONTHLY'].forEach(m => {
+        const btn = document.getElementById(`expView-${m}`);
+        if (!btn) return;
+        btn.className = m === mode
+          ? 'py-1.5 rounded-lg text-[11px] font-black bg-t-accent'
+          : 'py-1.5 rounded-lg text-[11px] font-bold sub-box text-t-sub';
+      });
+      renderBudget();
     }
 
     function addExpenseRecord() {
@@ -3180,6 +3448,7 @@
       const amount = Number(document.getElementById('expAmount').value);
       if (!item || !amount) return showToast('내역과 금액을 입력해 주세요.');
       state.expenses.unshift({ id: 'exp_' + Date.now(), date, category, item, amount });
+      state.expenses.sort((a, b) => b.date.localeCompare(a.date));
       document.getElementById('expItem').value = '';
       document.getElementById('expAmount').value = '';
       saveState();
@@ -3199,7 +3468,7 @@
       const resort = getCurrentResort();
       document.getElementById('kmRouteTitle').textContent = `🚗 수원 ↔ ${resort.shortName} 왕복 거리 적립`;
 
-      const doneDates = getCompletedVisitDatesSet(dObj);
+      const doneDates = getCompletedVisitDatesForMember(dObj, 'ALL');
       const tripCount = doneDates.size;
       const roundKm = Number(dObj.roundTripKm) || 220;
       const totalKm = tripCount * roundKm;
@@ -3208,12 +3477,12 @@
       document.getElementById('tripCountForKmText').textContent = `${tripCount} 회`;
       document.getElementById('totalAccumulatedKmText').textContent = `${totalKm.toLocaleString()} km`;
 
-      const wknd = calcFuelAndToll(true);
-      const wkdy = calcFuelAndToll(false);
+      const fuelOneTrip = calcOneTripFuelCost();
       document.getElementById('fuelTollCalcInfo').textContent =
-        `${state.vehicleInfo.carName || '가족 차량'} 기준 왕복: 주말(다자녀20%) 약 ${wknd.total.toLocaleString()}원 / 평일 약 ${wkdy.total.toLocaleString()}원`;
+        `연비 ${state.vehicleInfo.fuelEfficiency}km/L · ${state.vehicleInfo.fuelPricePerLiter.toLocaleString()}원/L ➔ 1회 왕복 유류비 약 ${fuelOneTrip.toLocaleString()}원`;
 
-      const varSum = (dObj.expenses || []).reduce((s, x) => s + x.amount, 0);
+      const expenses = dObj.expenses || [];
+      const varSum = expenses.reduce((s, x) => s + x.amount, 0);
       const preFixed = Number(dObj.preSeasonFixedSpend) || 0;
       const totalSpend = preFixed + varSum;
       const budget = Number(dObj.seasonBudget) || 3000000;
@@ -3226,25 +3495,70 @@
       document.getElementById('seasonBudgetRemainText').textContent = remain.toLocaleString() + '원';
       document.getElementById('budgetProgressBar').style.width = `${pct}%`;
 
-      document.getElementById('expenseListContainer').innerHTML = (dObj.expenses || []).length === 0
-        ? `<p class="text-[11px] text-t-muted text-center py-1">사전 투자비 ${preFixed.toLocaleString()}원 반영됨 · 현장 경비를 추가하세요.</p>`
-        : (dObj.expenses || []).map(e => `
-            <div class="flex items-center justify-between text-xs sub-box px-3 py-2 rounded-xl">
-              <div>
-                <span class="text-[10px] font-bold text-emerald-400 bg-emerald-500/15 px-1.5 py-0.5 rounded mr-1">${e.category}</span>
-                <span class="font-bold text-t-main">${e.item}</span>
-                <span class="block text-[10px] text-t-muted">${e.date}</span>
-              </div>
-              <div class="flex items-center space-x-2">
-                <span class="font-black text-t-sub">${e.amount.toLocaleString()}원</span>
-                <button onclick="deleteExpenseRecord('${e.id}')" class="text-t-muted hover:text-rose-400">✕</button>
-              </div>
+      const viewMode = state.expenseViewMode || 'ALL';
+      const listContainer = document.getElementById('expenseListContainer');
+
+      if (expenses.length === 0) {
+        listContainer.innerHTML = `<p class="text-[11px] text-t-muted text-center py-2">기록된 현장 지출 내역이 없습니다.</p>`;
+        return;
+      }
+
+      if (viewMode === 'DAILY') {
+        const dailyMap = {};
+        expenses.forEach(e => {
+          const dt = e.date || '날짜미상';
+          if (!dailyMap[dt]) dailyMap[dt] = { total: 0, count: 0, items: [] };
+          dailyMap[dt].total += Number(e.amount) || 0;
+          dailyMap[dt].count += 1;
+          dailyMap[dt].items.push(e.item);
+        });
+        const sortedDays = Object.entries(dailyMap).sort((a, b) => b[0].localeCompare(a[0]));
+        listContainer.innerHTML = sortedDays.map(([dt, info]) => `
+          <div class="flex items-center justify-between text-xs sub-box px-3 py-2.5 rounded-xl">
+            <div class="min-w-0 pr-2">
+              <strong class="text-t-main block">📅 ${dt} (${info.count}건)</strong>
+              <span class="text-[10px] text-t-muted block truncate">${info.items.join(', ')}</span>
             </div>
-          `).join('');
+            <span class="font-black text-emerald-400 shrink-0">${info.total.toLocaleString()}원</span>
+          </div>
+        `).join('');
+      } else if (viewMode === 'MONTHLY') {
+        const monthMap = {};
+        expenses.forEach(e => {
+          const ym = (e.date || '2026-11').slice(0, 7);
+          if (!monthMap[ym]) monthMap[ym] = { total: 0, count: 0 };
+          monthMap[ym].total += Number(e.amount) || 0;
+          monthMap[ym].count += 1;
+        });
+        const sortedMonths = Object.entries(monthMap).sort((a, b) => b[0].localeCompare(a[0]));
+        listContainer.innerHTML = sortedMonths.map(([ym, info]) => `
+          <div class="flex items-center justify-between text-xs sub-box px-3 py-2.5 rounded-xl">
+            <div>
+              <strong class="text-t-main block">🗓️ ${ym.replace('-', '년 ')}월 합계</strong>
+              <span class="text-[10px] text-t-muted">총 ${info.count}건 지출</span>
+            </div>
+            <span class="text-sm font-black text-t-accent">${info.total.toLocaleString()}원</span>
+          </div>
+        `).join('');
+      } else {
+        listContainer.innerHTML = expenses.map(e => `
+          <div class="flex items-center justify-between text-xs sub-box px-3 py-2 rounded-xl">
+            <div>
+              <span class="text-[10px] font-bold text-emerald-400 bg-emerald-500/15 px-1.5 py-0.5 rounded mr-1">${e.category}</span>
+              <span class="font-bold text-t-main">${e.item}</span>
+              <span class="block text-[10px] text-t-muted">${e.date}</span>
+            </div>
+            <div class="flex items-center space-x-2">
+              <span class="font-black text-t-sub">${e.amount.toLocaleString()}원</span>
+              <button onclick="deleteExpenseRecord('${e.id}')" class="text-t-muted hover:text-rose-400">✕</button>
+            </div>
+          </div>
+        `).join('');
+      }
     }
 
     // =========================================================================
-    // 9. TAB 4: 성장·뱃지 (아빠 포함 4인 전원) & 귀가 일기(도착·출발 시각 + 수정)
+    // 11. TAB 4: 성장·뱃지 (열정·노폴·1번엉덩방아 추가 + 일기 없는 원터치 코스/뱃지)
     // =========================================================================
     const SHARED_BADGES_CATALOG = [
       { id: 'v1', cat: 'SKILL', type: 'milestone', target: 1, icon: '🎿', title: '시즌 첫 출격', desc: '1회 방문 달성' },
@@ -3253,28 +3567,37 @@
       { id: 'v10', cat: 'SKILL', type: 'milestone', target: 10, icon: '🥋', title: '스키고수', desc: '10번 방문 달성' },
       { id: 'v15', cat: 'SKILL', type: 'milestone', target: 15, icon: '🐉', title: '스키전설', desc: '15번 방문 달성' },
       { id: 'v20', cat: 'SKILL', type: 'milestone', target: 20, icon: '⚡', title: '스키 신', desc: '20번 방문 달성' },
-      { id: 's_beg', cat: 'SKILL', type: 'slope_count', keyword: '초급', icon: '🌱', title: '초급 코스완주', desc: '건당 누적 · 5개마다 Lv↑' },
-      { id: 's_mid1', cat: 'SKILL', type: 'slope_count', keyword: '초중급', icon: '🌊', title: '초중급 코스완주', desc: '건당 누적 · 5개마다 Lv↑' },
-      { id: 's_mid2', cat: 'SKILL', type: 'slope_count', keyword: '중급', icon: '🎷', title: '중급 코스완주', desc: '건당 누적 · 5개마다 Lv↑' },
-      { id: 's_adv', cat: 'SKILL', type: 'slope_count', keyword: '상급', icon: '🚀', title: '상급 코스완주', desc: '건당 누적 · 5개마다 Lv↑' }
+      { id: 's_beg', cat: 'SKILL', type: 'slope_count', keyword: '초급', icon: '🌱', title: '초급 코스완주', desc: '터치/일기 누적 · 5개 Lv↑' },
+      { id: 's_mid1', cat: 'SKILL', type: 'slope_count', keyword: '초중급', icon: '🌊', title: '초중급 코스완주', desc: '터치/일기 누적 · 5개 Lv↑' },
+      { id: 's_mid2', cat: 'SKILL', type: 'slope_count', keyword: '중급', icon: '🎷', title: '중급 코스완주', desc: '터치/일기 누적 · 5개 Lv↑' },
+      { id: 's_adv', cat: 'SKILL', type: 'slope_count', keyword: '상급', icon: '🚀', title: '상급 코스완주', desc: '터치/일기 누적 · 5개 Lv↑' }
+    ];
+
+    // 신규 요청 3종(열정 라이더 / 무결점 노폴 / 아깝다 딱 1번 엉덩방아) 공통 탑재
+    const COMMON_DAILY_CHALLENGE_BADGES = [
+      { id: 'p_passion', cat: 'CHAR', type: 'char_count', icon: '🔥', title: '오늘의 열정 라이더', desc: '터치 적립 · 5개마다 Lv↑' },
+      { id: 'p_nofall', cat: 'CHAR', type: 'char_count', icon: '✨', title: '무결점 노폴(No-Fall)', desc: '터치 적립 · 5개마다 Lv↑' },
+      { id: 'p_onefall', cat: 'CHAR', type: 'char_count', icon: '😅', title: '아깝다! 딱 1번 엉덩방아', desc: '터치 적립 · 5개마다 Lv↑' }
     ];
 
     const KID_CHAR_BADGES = [
-      { id: 'c1', cat: 'CHAR', type: 'char_count', icon: '🤝', title: '동생·형제 지킴이', desc: '건당 누적 · 5개마다 Lv↑' },
-      { id: 'c2', cat: 'CHAR', type: 'char_count', icon: '🎒', title: '장비 정리왕', desc: '건당 누적 · 5개마다 Lv↑' },
-      { id: 'c3', cat: 'CHAR', type: 'char_count', icon: '🛡️', title: '안전 수호천사', desc: '건당 누적 · 5개마다 Lv↑' },
-      { id: 'c4', cat: 'CHAR', type: 'char_count', icon: '🐧', title: '질서 모범생', desc: '건당 누적 · 5개마다 Lv↑' },
-      { id: 'c5', cat: 'CHAR', type: 'char_count', icon: '💪', title: '오뚝이 불굴왕', desc: '건당 누적 · 5개마다 Lv↑' },
-      { id: 'c6', cat: 'CHAR', type: 'char_count', icon: '📣', title: '가족 응원단장', desc: '건당 누적 · 5개마다 Lv↑' }
+      ...COMMON_DAILY_CHALLENGE_BADGES,
+      { id: 'c1', cat: 'CHAR', type: 'char_count', icon: '🤝', title: '동생·형제 지킴이', desc: '터치 적립 · 5개마다 Lv↑' },
+      { id: 'c2', cat: 'CHAR', type: 'char_count', icon: '🎒', title: '장비 정리왕', desc: '터치 적립 · 5개마다 Lv↑' },
+      { id: 'c3', cat: 'CHAR', type: 'char_count', icon: '🛡️', title: '안전 수호천사', desc: '터치 적립 · 5개마다 Lv↑' },
+      { id: 'c4', cat: 'CHAR', type: 'char_count', icon: '🐧', title: '질서 모범생', desc: '터치 적립 · 5개마다 Lv↑' },
+      { id: 'c5', cat: 'CHAR', type: 'char_count', icon: '💪', title: '오뚝이 불굴왕', desc: '터치 적립 · 5개마다 Lv↑' },
+      { id: 'c6', cat: 'CHAR', type: 'char_count', icon: '📣', title: '가족 응원단장', desc: '터치 적립 · 5개마다 Lv↑' }
     ];
 
     const DAD_CHAR_BADGES = [
-      { id: 'd1', cat: 'CHAR', type: 'char_count', icon: '🚗', title: '안전운전 베스트드라이버', desc: '건당 누적 · 5개마다 Lv↑' },
-      { id: 'd2', cat: 'CHAR', type: 'char_count', icon: '📸', title: '가족 전담 포토그래퍼', desc: '건당 누적 · 5개마다 Lv↑' },
-      { id: 'd3', cat: 'CHAR', type: 'char_count', icon: '🧰', title: '장비 케어 마스터', desc: '건당 누적 · 5개마다 Lv↑' },
-      { id: 'd4', cat: 'CHAR', type: 'char_count', icon: '🏂', title: '솔로 라이딩 정복자', desc: '건당 누적 · 5개마다 Lv↑' },
-      { id: 'd5', cat: 'CHAR', type: 'char_count', icon: '🔋', title: '강철 체력 캡틴', desc: '건당 누적 · 5개마다 Lv↑' },
-      { id: 'd6', cat: 'CHAR', type: 'char_count', icon: '🛡️', title: '가족 안전 지킴이', desc: '건당 누적 · 5개마다 Lv↑' }
+      ...COMMON_DAILY_CHALLENGE_BADGES,
+      { id: 'd1', cat: 'CHAR', type: 'char_count', icon: '🚗', title: '안전운전 베스트드라이버', desc: '터치 적립 · 5개마다 Lv↑' },
+      { id: 'd2', cat: 'CHAR', type: 'char_count', icon: '📸', title: '가족 전담 포토그래퍼', desc: '터치 적립 · 5개마다 Lv↑' },
+      { id: 'd3', cat: 'CHAR', type: 'char_count', icon: '🧰', title: '장비 케어 마스터', desc: '터치 적립 · 5개마다 Lv↑' },
+      { id: 'd4', cat: 'CHAR', type: 'char_count', icon: '🏂', title: '솔로 라이딩 정복자', desc: '터치 적립 · 5개마다 Lv↑' },
+      { id: 'd5', cat: 'CHAR', type: 'char_count', icon: '🔋', title: '강철 체력 캡틴', desc: '터치 적립 · 5개마다 Lv↑' },
+      { id: 'd6', cat: 'CHAR', type: 'char_count', icon: '🛡️', title: '가족 안전 지킴이', desc: '터치 적립 · 5개마다 Lv↑' }
     ];
 
     function getBadgesForMember(member) {
@@ -3385,32 +3708,40 @@
       renderGrowthAndBadges();
     }
 
-    function incrementCharBadge(badgeId) {
+    // 일기 없이도 코스 완주 뱃지 & 인성/열정/노폴 뱃지를 원터치로 +1 / -1 조절
+    function incrementBadgeDirect(badgeId, badgeType) {
       if (viewingArchiveIndex !== null) return;
       const member = state.selectedBadgeMember || '아빠';
-      if (!state.charBadgeCounts[member]) state.charBadgeCounts[member] = {};
-      const nextVal = (state.charBadgeCounts[member][badgeId] || 0) + 1;
-      state.charBadgeCounts[member][badgeId] = nextVal;
-      const lv = Math.floor((nextVal - 1) / 5) + 1;
+      if (badgeType === 'slope_count') {
+        if (!state.manualSlopeBadgeCounts[member]) state.manualSlopeBadgeCounts[member] = {};
+        state.manualSlopeBadgeCounts[member][badgeId] = (state.manualSlopeBadgeCounts[member][badgeId] || 0) + 1;
+      } else {
+        if (!state.charBadgeCounts[member]) state.charBadgeCounts[member] = {};
+        state.charBadgeCounts[member][badgeId] = (state.charBadgeCounts[member][badgeId] || 0) + 1;
+      }
       saveState();
       renderCharBadgeAwardChips();
       renderGrowthAndBadges();
-      showToast(`🎉 ${member} 뱃지 +1 누적! (총 ${nextVal}개 · Lv.${lv})`);
+      showToast(`🎉 ${member} 뱃지 +1 적립 완료!`);
     }
 
-    function decrementCharBadge(e, badgeId) {
+    function decrementBadgeDirect(e, badgeId, badgeType) {
       e.stopPropagation();
       if (viewingArchiveIndex !== null) return;
       const member = state.selectedBadgeMember || '아빠';
-      if (!state.charBadgeCounts[member]) return;
-      const cur = state.charBadgeCounts[member][badgeId] || 0;
-      if (cur > 0) {
-        state.charBadgeCounts[member][badgeId] = cur - 1;
-        saveState();
-        renderCharBadgeAwardChips();
-        renderGrowthAndBadges();
-        showToast(`${member} 뱃지 1개 차감되었습니다.`);
+      if (badgeType === 'slope_count') {
+        if (!state.manualSlopeBadgeCounts[member]) return;
+        const cur = state.manualSlopeBadgeCounts[member][badgeId] || 0;
+        if (cur > 0) state.manualSlopeBadgeCounts[member][badgeId] = cur - 1;
+      } else {
+        if (!state.charBadgeCounts[member]) return;
+        const cur = state.charBadgeCounts[member][badgeId] || 0;
+        if (cur > 0) state.charBadgeCounts[member][badgeId] = cur - 1;
       }
+      saveState();
+      renderCharBadgeAwardChips();
+      renderGrowthAndBadges();
+      showToast(`${member} 수동 적립 뱃지 1개 차감되었습니다.`);
     }
 
     function renderCharBadgeAwardChips() {
@@ -3420,7 +3751,7 @@
       document.getElementById('charBadgeAwardChips').innerHTML = list.map(b => {
         const cnt = counts[b.id] || 0;
         return `
-          <button type="button" onclick="incrementCharBadge('${b.id}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition flex items-center space-x-1 ${
+          <button type="button" onclick="incrementBadgeDirect('${b.id}', 'char_count')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition flex items-center space-x-1 ${
             cnt > 0 ? 'bg-amber-400 text-slate-950 border-amber-300 font-black' : 'input-box text-t-sub'
           }">
             <span>${b.icon} ${b.title}</span>
@@ -3608,20 +3939,39 @@
         ? allDiaries
         : allDiaries.filter(d => (d.members || []).includes(member));
 
-      const visits = memberDiaries.length;
-      const hours = Math.round(memberDiaries.reduce((s, d) => s + (Number(d.hours) || 0), 0) * 10) / 10;
+      // 방문 횟수는 달력 '완료' 날짜와 일기 날짜의 합집합(중복 제거)으로 정확히 계산
+      const visitDatesSet = getCompletedVisitDatesForMember(dObj, member);
+      const visits = visitDatesSet.size;
+
+      // 체류 시간은 일기 기록 합산 + 일기 없이 달력만 완료된 날은 기본 4시간 반영
+      const diaryDateSet = new Set(memberDiaries.map(d => d.date));
+      let extraCalOnlyHours = 0;
+      visitDatesSet.forEach(dt => {
+        if (!diaryDateSet.has(dt)) extraCalOnlyHours += 4;
+      });
+      const hours = Math.round((memberDiaries.reduce((s, d) => s + (Number(d.hours) || 0), 0) + extraCalOnlyHours) * 10) / 10;
+
       const allSlopes = memberDiaries.flatMap(d => d.slopes || []);
       const charCounts = state.charBadgeCounts[member] || {};
+      const manualSlopeCounts = state.manualSlopeBadgeCounts[member] || {};
       const catalog = getBadgesForMember(member);
 
       let totalAccumulatedBadges = 0;
       const badgeStates = catalog.map(b => {
         let count = 0;
-        if (b.type === 'milestone') count = visits >= b.target ? 1 : 0;
-        else if (b.type === 'slope_count') count = allSlopes.filter(s => s.includes(b.keyword)).length;
-        else if (b.type === 'char_count') count = charCounts[b.id] || 0;
+        let manualOnlyCount = 0;
+        if (b.type === 'milestone') {
+          count = visits >= b.target ? 1 : 0;
+        } else if (b.type === 'slope_count') {
+          const fromDiary = allSlopes.filter(s => s.includes(b.keyword)).length;
+          manualOnlyCount = manualSlopeCounts[b.id] || 0;
+          count = fromDiary + manualOnlyCount;
+        } else if (b.type === 'char_count') {
+          manualOnlyCount = charCounts[b.id] || 0;
+          count = manualOnlyCount;
+        }
         totalAccumulatedBadges += count;
-        return { ...b, count };
+        return { ...b, count, manualOnlyCount };
       });
 
       document.getElementById('kidBadgeCountPill').textContent = `${member} 누적 ${totalAccumulatedBadges}개`;
@@ -3656,10 +4006,9 @@
         }
 
         const st = getBadgeLevelStyle(b.count);
-        const isChar = b.type === 'char_count';
         return `
-          <div ${isChar ? `onclick="incrementCharBadge('${b.id}')"` : ''} class="relative p-2.5 rounded-xl border text-center transition ${isChar ? 'cursor-pointer active:scale-95' : ''} ${st.cardCls}">
-            ${isChar && b.count > 0 ? `<button type="button" onclick="decrementCharBadge(event, '${b.id}')" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/50 text-white text-[9px] flex items-center justify-center">-1</button>` : ''}
+          <div onclick="incrementBadgeDirect('${b.id}', '${b.type}')" class="relative p-2.5 rounded-xl border text-center transition cursor-pointer active:scale-95 ${st.cardCls}">
+            ${b.manualOnlyCount > 0 ? `<button type="button" onclick="decrementBadgeDirect(event, '${b.id}', '${b.type}')" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/50 text-white text-[9px] flex items-center justify-center">-1</button>` : ''}
             <div class="text-xl mb-1">${b.icon}</div>
             <div class="text-[11px] font-black ${b.count > 0 ? 'text-t-main' : 'text-t-muted'}">${b.title}</div>
             <span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-black ${st.pillCls}">${st.label}</span>
@@ -3703,7 +4052,7 @@
     }
 
     // =========================================================================
-    // 10. 가족 4인 프로필 & 시즌패스 실물 카드 뷰어 팝업
+    // 12. 가족 4인 프로필 & 시즌패스 실물 카드 뷰어 팝업
     // =========================================================================
     function openProfileModal(memberId = '아빠') {
       currentEditingProfileId = memberId;
@@ -3781,9 +4130,12 @@
         statusTxt.textContent = '미등록 상태 · 우측 상단 [카드사진 변경]을 눌러 등록하세요';
       }
 
+      const curVisitSet = getCompletedVisitDatesForMember(state, m);
+      const archVisits = state.archivedSeasons.reduce((sum, a) => sum + getCompletedVisitDatesForMember(a, m).size, 0);
+      const totalVisits = curVisitSet.size + archVisits;
+
       const allDiaries = [...state.diaries, ...state.archivedSeasons.flatMap(a => a.diaries || [])];
       const myDiaries = m === '아빠' ? allDiaries : allDiaries.filter(d => (d.members || []).includes(m));
-      const totalVisits = myDiaries.length;
       const totalHours = Math.round(myDiaries.reduce((s, d) => s + (Number(d.hours) || 0), 0) * 10) / 10;
       const visitedResorts = [...new Set(myDiaries.map(d => d.resortName || '비발디'))];
 
@@ -3869,7 +4221,7 @@
     }
 
     // =========================================================================
-    // 11. 설정 · 아카이브 · 파일 백업 · 세션 토큰 동기화
+    // 13. 설정 · 아카이브 · 파일 백업 · 세션 토큰 동기화
     // =========================================================================
     function openSettingsModal() {
       document.getElementById('gasUrlInput').value = state.gasUrl || DEFAULT_GAS_URL;
@@ -4120,7 +4472,7 @@
     }
 
     // =========================================================================
-    // 12. 앱 부트스트랩 초기화
+    // 14. 앱 부트스트랩 초기화
     // =========================================================================
     function initRenderAll() {
       document.body.setAttribute('data-theme', state.uiTheme || 'navy');
@@ -4134,12 +4486,11 @@
       renderArrivalPredictor();
       renderSlopeGuide();
       renderMapPoiButtons();
-      renderCrewSelector();
       renderCalendar();
       renderGearSpecs();
       renderBenefits();
       renderNextSeasonMemos();
-      renderBudget();
+      setExpenseViewMode(state.expenseViewMode || 'ALL');
       renderDiaryMemberChips();
       renderDiarySlopeChips();
       renderKidProfileTabsRow();
