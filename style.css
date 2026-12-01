@@ -1,0 +1,197 @@
+:root {
+  --bg-body: #090d16; --bg-header: rgba(9, 13, 22, 0.94); --bg-card: rgba(15, 23, 42, 0.90);
+  --bg-sub: rgba(15, 23, 42, 0.88); --bg-input: rgba(2, 6, 23, 0.92); --border-main: rgba(56, 189, 248, 0.25); --border-sub: #1e293b;
+  --text-main: #f8fafc; --text-sub: #cbd5e1; --text-muted: #94a3b8; --accent: #38bdf8; --accent-contrast: #090d16;
+  --ticker-bg: rgba(15, 23, 42, 0.95); --ticker-text: #7dd3fc;
+  --wp-blur: 6px; --wp-dim: 0.55;
+}
+body[data-theme="navy"] {
+  --bg-body: #090d16; --bg-header: rgba(9, 13, 22, 0.92); --bg-card: rgba(15, 23, 42, 0.88);
+  --bg-sub: rgba(15, 23, 42, 0.85); --bg-input: rgba(2, 6, 23, 0.90); --border-main: rgba(56, 189, 248, 0.25); --border-sub: #1e293b;
+  --text-main: #f8fafc; --text-sub: #cbd5e1; --text-muted: #94a3b8; --accent: #38bdf8; --accent-contrast: #090d16;
+  --ticker-bg: #0c1526; --ticker-text: #7dd3fc;
+}
+body[data-theme="white"] {
+  --bg-body: #f1f5f9; --bg-header: rgba(255, 255, 255, 0.92); --bg-card: rgba(255, 255, 255, 0.88);
+  --bg-sub: rgba(248, 250, 252, 0.88); --bg-input: rgba(241, 245, 249, 0.92); --border-main: #cbd5e1; --border-sub: #e2e8f0;
+  --text-main: #0f172a; --text-sub: #334155; --text-muted: #64748b; --accent: #0284c7; --accent-contrast: #ffffff;
+  --ticker-bg: #e0f2fe; --ticker-text: #0369a1;
+}
+body[data-theme="pine"] {
+  --bg-body: #061410; --bg-header: rgba(6, 20, 16, 0.92); --bg-card: rgba(12, 34, 28, 0.88);
+  --bg-sub: rgba(12, 34, 28, 0.85); --bg-input: rgba(4, 14, 11, 0.90); --border-main: rgba(52, 211, 153, 0.26); --border-sub: #163b31;
+  --text-main: #ecfdf5; --text-sub: #a7f3d0; --text-muted: #6ee7b7; --accent: #34d399; --accent-contrast: #061410;
+  --ticker-bg: #081c16; --ticker-text: #6ee7b7;
+}
+body[data-theme="sunset"] {
+  --bg-body: #140c08; --bg-header: rgba(20, 12, 8, 0.92); --bg-card: rgba(34, 21, 15, 0.88);
+  --bg-sub: rgba(34, 21, 15, 0.85); --bg-input: rgba(13, 7, 4, 0.90); --border-main: rgba(251, 191, 36, 0.28); --border-sub: #3b2419;
+  --text-main: #fffbeb; --text-sub: #fde68a; --text-muted: #fcd34d; --accent: #fbbf24; --accent-contrast: #140c08;
+  --ticker-bg: #1f120b; --ticker-text: #fde68a;
+}
+body[data-theme="nordic"] {
+  --bg-body: #11131a; --bg-header: rgba(17, 19, 26, 0.92); --bg-card: rgba(26, 29, 39, 0.90);
+  --bg-sub: rgba(26, 29, 39, 0.86); --bg-input: rgba(12, 14, 20, 0.90); --border-main: rgba(129, 140, 248, 0.28); --border-sub: #2c3142;
+  --text-main: #f8fafc; --text-sub: #e2e8f0; --text-muted: #94a3b8; --accent: #818cf8; --accent-contrast: #ffffff;
+  --ticker-bg: #161923; --ticker-text: #a5b4fc;
+}
+body[data-theme="mintcoral"] {
+  --bg-body: #07191c; --bg-header: rgba(11, 37, 40, 0.92); --bg-card: rgba(17, 50, 54, 0.88);
+  --bg-sub: rgba(13, 43, 47, 0.86); --bg-input: rgba(5, 18, 20, 0.90); --border-main: rgba(251, 113, 133, 0.35); --border-sub: #1b494f;
+  --text-main: #f0fdfa; --text-sub: #99f6e4; --text-muted: #5eead4; --accent: #fb7185; --accent-contrast: #07191c;
+  --ticker-bg: #0f3136; --ticker-text: #fda4af;
+}
+body[data-theme="royalgold"] {
+  --bg-body: #091229; --bg-header: rgba(13, 27, 62, 0.92); --bg-card: rgba(21, 38, 82, 0.88);
+  --bg-sub: rgba(17, 32, 71, 0.86); --bg-input: rgba(6, 12, 28, 0.90); --border-main: rgba(250, 204, 21, 0.35); --border-sub: #233b7a;
+  --text-main: #f8fafc; --text-sub: #dbeafe; --text-muted: #93c5fd; --accent: #facc15; --accent-contrast: #091229;
+  --ticker-bg: #152652; --ticker-text: #fde047;
+}
+body[data-theme="lavendermint"] {
+  --bg-body: #f5f3ff; --bg-header: rgba(237, 233, 254, 0.92); --bg-card: rgba(255, 255, 255, 0.88);
+  --bg-sub: rgba(248, 250, 252, 0.88); --bg-input: rgba(243, 232, 255, 0.92); --border-main: #c4b5fd; --border-sub: #ddd6fe;
+  --text-main: #1e1b4b; --text-sub: #4c1d95; --text-muted: #6d28d9; --accent: #0d9488; --accent-contrast: #ffffff;
+  --ticker-bg: #ccfbf1; --ticker-text: #115e59;
+}
+body[data-theme="sunsetpurple"] {
+  --bg-body: #140a1f; --bg-header: rgba(30, 16, 46, 0.92); --bg-card: rgba(42, 23, 64, 0.88);
+  --bg-sub: rgba(34, 18, 54, 0.86); --bg-input: rgba(13, 6, 20, 0.90); --border-main: rgba(251, 146, 60, 0.36); --border-sub: #3b2059;
+  --text-main: #faf5ff; --text-sub: #e9d5ff; --text-muted: #c084fc; --accent: #fb923c; --accent-contrast: #140a1f;
+  --ticker-bg: #2a1740; --ticker-text: #fdba74;
+}
+body[data-theme="forestcream"] {
+  --bg-body: #fefce8; --bg-header: rgba(254, 249, 195, 0.92); --bg-card: rgba(255, 255, 255, 0.88);
+  --bg-sub: rgba(254, 252, 232, 0.88); --bg-input: rgba(254, 243, 199, 0.92); --border-main: #fde047; --border-sub: #fef08a;
+  --text-main: #14532d; --text-sub: #166534; --text-muted: #15803d; --accent: #ea580c; --accent-contrast: #ffffff;
+  --ticker-bg: #ffedd5; --ticker-text: #9a3412;
+}
+
+* { font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif; -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+body {
+  background-color: var(--bg-body); color: var(--text-main);
+  padding-bottom: calc(80px + env(safe-area-inset-bottom));
+  transition: background-color 0.2s, color 0.2s;
+  min-height: 100vh;
+  position: relative;
+}
+@media (min-width: 768px) { body { padding-bottom: 28px; } }
+
+/* 사용자 커스텀 바탕화면 사진 배경 & 흐릿함(Blur) 레이어 */
+#customWallpaperBg {
+  position: fixed;
+  inset: -24px;
+  z-index: -2;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  filter: blur(var(--wp-blur));
+  transform: scale(1.06);
+  pointer-events: none;
+  transition: filter 0.12s ease;
+}
+#customWallpaperOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: rgba(9, 13, 22, var(--wp-dim));
+  pointer-events: none;
+  transition: background 0.15s ease;
+}
+body[data-theme="white"] #customWallpaperOverlay,
+body[data-theme="lavendermint"] #customWallpaperOverlay,
+body[data-theme="forestcream"] #customWallpaperOverlay {
+  background: rgba(248, 250, 252, var(--wp-dim));
+}
+
+.safe-pb { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+.theme-header { background-color: var(--bg-header); border-bottom: 1px solid var(--border-sub); backdrop-filter: blur(12px); }
+.glass-card { background-color: var(--bg-card); border: 1px solid var(--border-main); backdrop-filter: blur(12px); }
+.sub-box { background-color: var(--bg-sub); border: 1px solid var(--border-sub); }
+.input-box { background-color: var(--bg-input); border: 1px solid var(--border-sub); color: var(--text-main); }
+.text-t-main { color: var(--text-main); }
+.text-t-sub { color: var(--text-sub); }
+.text-t-muted { color: var(--text-muted); }
+.text-t-accent { color: var(--accent); }
+.bg-t-accent { background-color: var(--accent); color: var(--accent-contrast); }
+
+/* 가로모드(Landscape) 시계 위젯 공백 없이 꽉 찬 확대 최적화 */
+@media (orientation: landscape) {
+  #multiClockWidgetBox {
+    min-height: 148px !important;
+    padding: 10px 14px !important;
+  }
+  .clock-land-digital {
+    font-size: clamp(2.35rem, 5.4vw, 3.6rem) !important;
+    letter-spacing: 0.02em !important;
+  }
+  .clock-land-digital-sec {
+    font-size: clamp(1.5rem, 3.6vw, 2.4rem) !important;
+  }
+  .clock-land-ko-sub {
+    font-size: 12px !important;
+  }
+  .clock-land-ko-main {
+    font-size: clamp(1.1rem, 2.5vw, 1.55rem) !important;
+    line-height: 1.3 !important;
+  }
+  .clock-land-svg-main {
+    width: 112px !important;
+    height: 112px !important;
+  }
+  .clock-land-svg-hybrid {
+    width: 96px !important;
+    height: 96px !important;
+  }
+  .clock-land-hybrid-num {
+    font-size: clamp(1.5rem, 3.4vw, 2.2rem) !important;
+  }
+  .clock-land-svg-dual-a {
+    width: 94px !important;
+    height: 94px !important;
+  }
+  .clock-land-svg-dual-b {
+    width: 84px !important;
+    height: 84px !important;
+  }
+}
+
+.touch-btn { min-height: 44px; }
+.hide-scrollbar::-webkit-scrollbar { display: none; }
+.hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+#vivaldiMap { height: 270px; width: 100%; border-radius: 0.75rem; z-index: 10; }
+.leaflet-container { background: #0f172a; }
+
+.marquee-wrap {
+  background-color: var(--ticker-bg);
+  color: var(--ticker-text);
+  overflow: hidden;
+  white-space: nowrap;
+  border-top: 1px solid var(--border-sub);
+  display: flex;
+}
+.marquee-track {
+  display: inline-flex;
+  flex-shrink: 0;
+  min-width: 100%;
+  animation: skiMarqueeSeamless 22s linear infinite;
+}
+.marquee-wrap:active .marquee-track,
+.marquee-wrap:hover .marquee-track {
+  animation-play-state: paused;
+}
+@keyframes skiMarqueeSeamless {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.heading-marker-wrap { position: relative; width: 64px; height: 64px; display: flex; align-items: center; justify-content: center; }
+.heading-cone {
+  position: absolute; top: 0; left: 50%; width: 46px; height: 34px; margin-left: -23px;
+  background: radial-gradient(circle at 50% 100%, rgba(244, 63, 94, 0.78) 0%, rgba(244, 63, 94, 0) 75%);
+  clip-path: polygon(50% 100%, 0% 0%, 100% 0%);
+  transform-origin: 50% 100%; transition: transform 0.15s ease-out;
+}
+.heading-dot {
+  position: relative; z-index: 2; width: 16px; height: 16px; border-radius: 9999px;
+  background: #f43f5e; border: 3px solid #ffffff; box-shadow: 0 0 12px rgba(244, 63, 94, 0.9);
+}
