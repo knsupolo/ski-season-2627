@@ -12,7 +12,7 @@
  *    - SYNC_STATE      : 앱 데이터를 시트에 저장하기
  *
  *  ※ 비밀번호는 원문이 아니라 '소금(salt) + SHA-256 해시'로만 저장됩니다.
- *  ※ 비밀번호/토큰은 [프로젝트 설정 > 스크립트 속성]에, 앱 데이터는 시트 "APP_STATE" 탭에 저장됩니다.
+ *  ※ 비밀번호/토큰은 [프로젝트 설정 > 스크립트 속성]에, 앱 데이터는 시트 "App_통합백업" 탭에 저장됩니다.
  * ============================================================
  */
 
@@ -20,7 +20,8 @@
 //   (독립 스크립트라면 스프레드시트 주소의 /d/ 와 /edit 사이 ID를 넣으세요.)
 const SPREADSHEET_ID = '';
 
-const STATE_SHEET_NAME = 'APP_STATE';          // 앱 데이터 저장용 탭 이름
+const STATE_SHEET_NAME = 'App_통합백업';         // 앱 데이터 저장 탭 (기존 앱과 같은 탭)
+const PREV_SHEET_NAME = 'App_통합백업_직전';     // 덮어쓰기 직전 자동 보관 탭
 const CHUNK_SIZE = 45000;                      // 셀 1칸 최대 50,000자 → 45,000자씩 나눠 저장
 const TOKEN_DAYS = 30;                         // 로그인 유지 기간(일)
 const MAX_FAIL = 5;                            // 비밀번호 연속 오류 허용 횟수
@@ -151,33 +152,52 @@ function handleSyncState(body) {
   });
 }
 
-// 시트 "APP_STATE" 탭의 A열에 JSON을 45,000자씩 잘라 저장
+// 앱 데이터는 기존과 같은 "App_통합백업" 탭에 저장합니다.
+//   A열: 청크구분 / B열: 시즌명 / C열: 최종동기화시각 / D열: JSON 조각(45,000자씩)
+// 덮어쓰기 직전 내용은 "App_통합백업_직전" 탭에 그대로 복사해 두어, 실수로 빈 데이터가 저장돼도 되살릴 수 있습니다.
 function writeState(obj) {
+  const ss = getSS();
   const sh = getStateSheet();
   const json = JSON.stringify(obj);
-  const rows = [];
-  for (let i = 0; i < json.length; i += CHUNK_SIZE) rows.push([json.substring(i, i + CHUNK_SIZE)]);
+  const when = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss');
+  const season = obj.seasonLabel || '';
+
+  // ① 직전 저장본을 안전 탭에 복사
+  const last = sh.getLastRow();
+  if (last >= 2) {
+    let prev = ss.getSheetByName(PREV_SHEET_NAME);
+    if (!prev) prev = ss.insertSheet(PREV_SHEET_NAME);
+    prev.clearContents();
+    const vals = sh.getRange(1, 1, last, 4).getValues();
+    prev.getRange(1, 1, vals.length, 4).setNumberFormat('@').setValues(vals);
+  }
+
+  // ② 새 데이터 저장
+  const rows = [['청크구분', '시즌명', '최종동기화시각', 'JSON_CHUNK']];
+  for (let i = 0, n = 1; i < json.length; i += CHUNK_SIZE, n++) {
+    rows.push(['CHUNK_' + n, season, when, json.substring(i, i + CHUNK_SIZE)]);
+  }
   sh.clearContents();
-  sh.getRange(1, 2).setValue('저장 시각: ' + new Date().toLocaleString('ko-KR') + ' / 조각 수: ' + rows.length);
-  if (rows.length) sh.getRange(1, 1, rows.length, 1).setValues(rows);
+  sh.getRange(1, 1, rows.length, 4).setNumberFormat('@').setValues(rows);
 }
 
 function readState() {
   const sh = getStateSheet();
   const last = sh.getLastRow();
-  if (last < 1) return null;
-  const json = sh.getRange(1, 1, last, 1).getValues().map(function (r) { return r[0]; }).join('');
+  if (last < 2) return null;
+  const json = sh.getRange(2, 4, last - 1, 1).getValues().map(function (r) { return r[0]; }).join('');
   if (!json) return null;
   try { return JSON.parse(json); } catch (e) { return null; }
 }
 
+function getSS() {
+  return SPREADSHEET_ID ? SpreadsheetApp.openById(SPREADSHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
+}
+
 function getStateSheet() {
-  const ss = SPREADSHEET_ID ? SpreadsheetApp.openById(SPREADSHEET_ID) : SpreadsheetApp.getActiveSpreadsheet();
+  const ss = getSS();
   let sh = ss.getSheetByName(STATE_SHEET_NAME);
-  if (!sh) {
-    sh = ss.insertSheet(STATE_SHEET_NAME);
-    sh.getRange('A:A').setNumberFormat('@');   // 숫자/날짜로 자동 변환되지 않게 '일반 텍스트'
-  }
+  if (!sh) sh = ss.insertSheet(STATE_SHEET_NAME);
   return sh;
 }
 
@@ -255,7 +275,7 @@ function jsonOut(obj) {
 /**
  * [비상용] 비밀번호를 잊었을 때: Apps Script 편집기에서 이 함수를 선택 후 ▶실행
  *  → 비밀번호·토큰이 초기화되고, 앱을 새로고침하면 '비밀번호 만들기' 화면이 다시 나옵니다.
- *  (APP_STATE 탭의 데이터는 지워지지 않습니다.)
+ *  (App_통합백업 탭의 데이터는 지워지지 않습니다.)
  */
 function resetFamilyPassword() {
   ['PW_HASH', 'PW_SALT', 'TOKENS', 'FAIL_COUNT', 'LOCK_UNTIL'].forEach(function (k) { PROPS.deleteProperty(k); });
