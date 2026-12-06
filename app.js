@@ -1,4 +1,4 @@
-const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbyHu_eL1ih3tToXYsUlFDBZkcEepMr-mpT9-QjYlj3NQjgBrDxuUUoKXTYiNShTq-PVjw/exec';
+const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxz_f7IDUyKD6kBcRuRNhygIrbe0Sls40q2Jb4VbT0kpZGJ4Y78DBjpm6zheZJqt3_q/exec';
 const STORAGE_KEY = 'VIVALDI_2627_FAMILY_SKI_APP_V70';
 const SNAPSHOT_KEY = 'VIVALDI_2627_AUTO_SNAPSHOTS_V70';
 const AUTH_TOKEN_KEY = 'VIVALDI_2627_AUTH_TOKEN';
