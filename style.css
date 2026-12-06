@@ -1,3 +1,4 @@
+/* 스키 시즌 정복 v7.0 - 통합 출격 & 앞뒷면 전체화면 시즌패스 스타일시트 */
 :root {
   --bg-body: #090d16; --bg-header: rgba(9, 13, 22, 0.94); --bg-card: rgba(15, 23, 42, 0.90);
   --bg-sub: rgba(15, 23, 42, 0.88); --bg-input: rgba(2, 6, 23, 0.92); --border-main: rgba(56, 189, 248, 0.25); --border-sub: #1e293b;
@@ -76,7 +77,6 @@ body {
 }
 @media (min-width: 768px) { body { padding-bottom: 28px; } }
 
-/* 사용자 커스텀 바탕화면 사진 배경 & 흐릿함(Blur) 레이어 */
 #customWallpaperBg {
   position: fixed;
   inset: -24px;
@@ -104,6 +104,7 @@ body[data-theme="forestcream"] #customWallpaperOverlay {
 }
 
 .safe-pb { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+.safe-pt { padding-top: calc(12px + env(safe-area-inset-top)); }
 .theme-header { background-color: var(--bg-header); border-bottom: 1px solid var(--border-sub); backdrop-filter: blur(12px); }
 .glass-card { background-color: var(--bg-card); border: 1px solid var(--border-main); backdrop-filter: blur(12px); }
 .sub-box { background-color: var(--bg-sub); border: 1px solid var(--border-sub); }
@@ -114,45 +115,17 @@ body[data-theme="forestcream"] #customWallpaperOverlay {
 .text-t-accent { color: var(--accent); }
 .bg-t-accent { background-color: var(--accent); color: var(--accent-contrast); }
 
-/* 가로모드(Landscape) 시계 위젯 공백 없이 꽉 찬 확대 최적화 */
 @media (orientation: landscape) {
-  #multiClockWidgetBox {
-    min-height: 148px !important;
-    padding: 10px 14px !important;
-  }
-  .clock-land-digital {
-    font-size: clamp(2.35rem, 5.4vw, 3.6rem) !important;
-    letter-spacing: 0.02em !important;
-  }
-  .clock-land-digital-sec {
-    font-size: clamp(1.5rem, 3.6vw, 2.4rem) !important;
-  }
-  .clock-land-ko-sub {
-    font-size: 12px !important;
-  }
-  .clock-land-ko-main {
-    font-size: clamp(1.1rem, 2.5vw, 1.55rem) !important;
-    line-height: 1.3 !important;
-  }
-  .clock-land-svg-main {
-    width: 112px !important;
-    height: 112px !important;
-  }
-  .clock-land-svg-hybrid {
-    width: 96px !important;
-    height: 96px !important;
-  }
-  .clock-land-hybrid-num {
-    font-size: clamp(1.5rem, 3.4vw, 2.2rem) !important;
-  }
-  .clock-land-svg-dual-a {
-    width: 94px !important;
-    height: 94px !important;
-  }
-  .clock-land-svg-dual-b {
-    width: 84px !important;
-    height: 84px !important;
-  }
+  #multiClockWidgetBox { min-height: 148px !important; padding: 10px 14px !important; }
+  .clock-land-digital { font-size: clamp(2.35rem, 5.4vw, 3.6rem) !important; letter-spacing: 0.02em !important; }
+  .clock-land-digital-sec { font-size: clamp(1.5rem, 3.6vw, 2.4rem) !important; }
+  .clock-land-ko-sub { font-size: 12px !important; }
+  .clock-land-ko-main { font-size: clamp(1.1rem, 2.5vw, 1.55rem) !important; line-height: 1.3 !important; }
+  .clock-land-svg-main { width: 112px !important; height: 112px !important; }
+  .clock-land-svg-hybrid { width: 96px !important; height: 96px !important; }
+  .clock-land-hybrid-num { font-size: clamp(1.5rem, 3.4vw, 2.2rem) !important; }
+  .clock-land-svg-dual-a { width: 94px !important; height: 94px !important; }
+  .clock-land-svg-dual-b { width: 84px !important; height: 84px !important; }
 }
 
 .touch-btn { min-height: 44px; }
@@ -176,9 +149,7 @@ body[data-theme="forestcream"] #customWallpaperOverlay {
   animation: skiMarqueeSeamless 22s linear infinite;
 }
 .marquee-wrap:active .marquee-track,
-.marquee-wrap:hover .marquee-track {
-  animation-play-state: paused;
-}
+.marquee-wrap:hover .marquee-track { animation-play-state: paused; }
 @keyframes skiMarqueeSeamless {
   0% { transform: translateX(0); }
   100% { transform: translateX(-50%); }
@@ -194,4 +165,10 @@ body[data-theme="forestcream"] #customWallpaperOverlay {
 .heading-dot {
   position: relative; z-index: 2; width: 16px; height: 16px; border-radius: 9999px;
   background: #f43f5e; border: 3px solid #ffffff; box-shadow: 0 0 12px rgba(244, 63, 94, 0.9);
+}
+
+/* 시즌패스 전체화면 뷰어 밝기 강조 */
+.pass-bright-boost {
+  filter: brightness(1.16) contrast(1.06);
+  background-color: #ffffff !important;
 }
