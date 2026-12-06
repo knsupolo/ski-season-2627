@@ -266,7 +266,7 @@ const RESORT_PRESETS = {
   vivaldi: {
     id: 'vivaldi', shortName: '비발디', fullName: '홍천 비발디파크',
     lat: 37.6481, lng: 127.6819, roundTripKm: 220, roundTripTollFull: 9600,
-    hoursTicker: '⛷️ [비발디파크 스키장] 11/27(금) 개장 ~ 27.03.01(월) 폐장 · 주간 09:00~17:30 · 정설 17:30~19:00 · 야간 19:00~23:00',
+    hoursTicker: '⛷️ [비발디파크 스키장] 11/27(금) 개장 ~ 27.03.01(월) 폐장 · 주간 09:00~17:30 · 정설 17:30~19:00 · 야간 19:00~23:00 · 🌙 심야 23:00~03:00 (12/18~2/13, 월요일 제외)',
     slopes: ['발라드(초급)', '블루스(초중급)', '재즈(중급)', '힙합(중급)', '테크노(상급)', '펑키(상급)', '클래식(상급)', '레게(상급)', '락(최상급)'],
     slopeStatusItems: [
       { name: '발라드', level: '초급', colorCls: 'bg-emerald-500/20 border-emerald-500', badgeCls: 'bg-emerald-500 text-slate-950' },
@@ -378,7 +378,7 @@ const INITIAL_STATE = {
   currentTab: 'home', dayType: 'weekend', departureTime: '06:30', activeKids: ['첫째', '둘째', '셋째'],
   kidLevels: { ...DEFAULT_KID_LEVELS }, calYear: nowDateObj.getFullYear(), calMonth: nowDateObj.getMonth(),
   selectedCalDate: todayIsoGlobal, selectedBadgeMember: '아빠', badgeCatFilter: 'ALL', diaryFeedFilter: 'ALL', roundTripKm: 220,
-  vehicleInfo: { carName: '가족용 SUV (예시)', tireInfo: '사계절 올웨더 타이어 (예시)', fuelEfficiency: 15.25, fuelPricePerLiter: 1819 },
+  vehicleInfo: { carName: '가족용 SUV (예시)', tireInfo: '사계절 올웨더 타이어 (예시)', fuelEfficiency: 15.25, fuelPricePerLiter: 1819, tollRoundTrip: 11000, tollDiscountRate: 0.2 },
   seasonBudget: 3000000, preSeasonFixedSpend: 0, schedules: {},
   gearSpecs: [
     { member: '아빠', badgeColor: 'bg-sky-500/20 text-sky-400 border-sky-500/30', ski: '올라운드 플레이트 세트 (예시)', boot: '스키 부츠 (예시)', wear: '방한 스키복 세트', etc: '방한장갑 · 양말 · 백팩' },
@@ -439,6 +439,8 @@ function mergeRemoteOrCachedState(p) {
   const mergedBenefits = (Array.isArray(p.benefitList) && p.benefitList.length ? p.benefitList : INITIAL_STATE.benefitList).map(b => ({ ...b, hours: b.hours || defaultHoursMap[b.id] || '운영시간 내' }));
   const selectedMemberValid = allKeys.includes(p.selectedBadgeMember) ? p.selectedBadgeMember : (allKeys.includes(p.selectedKid) ? p.selectedKid : '아빠');
   const mergedVehicle = { ...INITIAL_STATE.vehicleInfo, ...(p.vehicleInfo || {}) };
+  if (!mergedVehicle.tollRoundTrip) mergedVehicle.tollRoundTrip = 11000;
+  if (mergedVehicle.tollDiscountRate === undefined) mergedVehicle.tollDiscountRate = 0.2;
   if (!p.vehicleInfo || p.vehicleInfo.fuelPricePerLiter === 1650) { mergedVehicle.fuelPricePerLiter = 1819; mergedVehicle.fuelEfficiency = 15.25; }
 
   return {
@@ -674,6 +676,7 @@ function openVehicleModal() {
   document.getElementById('vehTireInput').value = v.tireInfo || '사계절 올웨더 타이어';
   document.getElementById('vehEffInput').value = v.fuelEfficiency || 15.25;
   document.getElementById('vehPriceInput').value = v.fuelPricePerLiter || 1819;
+  if (document.getElementById('vehTollInput')) document.getElementById('vehTollInput').value = v.tollRoundTrip || 11000;
   document.getElementById('vehicleModal').classList.remove('hidden'); lucide.createIcons();
 }
 function closeVehicleModal() { document.getElementById('vehicleModal').classList.add('hidden'); }
@@ -682,9 +685,15 @@ function saveVehicleModal() {
   state.vehicleInfo.tireInfo = document.getElementById('vehTireInput').value.trim() || '올웨더 타이어';
   state.vehicleInfo.fuelEfficiency = Number(document.getElementById('vehEffInput').value) || 15.25;
   state.vehicleInfo.fuelPricePerLiter = Number(document.getElementById('vehPriceInput').value) || 1819;
+  if (document.getElementById('vehTollInput')) state.vehicleInfo.tollRoundTrip = Number(document.getElementById('vehTollInput').value) || 11000;
   saveState(); closeVehicleModal(); renderBudget(); showToast('차량 및 연비·유류 단가가 저장되었습니다.');
 }
 
+// 공지 글 안의 인터넷 주소(https://...)를 눌러서 열 수 있는 링크로 바꿔 줌
+function escapeHtmlText(s) { return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function linkifyNoticeText(s) {
+  return escapeHtmlText(s).replace(/(https?:\/\/[^\s<]+)/g, u => `<a href="${u}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-sky-400 underline break-all">${u.includes('sonohotelsresorts') ? '🔗 소노 공식 공지 열기' : '🔗 링크 열기'}</a>`);
+}
 function addHomeNotice() {
   const inp = document.getElementById('homeNoticeInput'), text = inp.value.trim(); if (!text) return;
   state.homeNotices.unshift({ id: 'n_' + Date.now(), text, pinned: state.homeNotices.length === 0 });
@@ -733,8 +742,8 @@ function renderHomeDashboard() {
   }).join('');
 
   const mainNotice = state.homeNotices.find(n => n.pinned) || state.homeNotices[0];
-  document.getElementById('homeMainPinnedNoticeText').textContent = mainNotice ? mainNotice.text : '등록된 공지사항이 없습니다.';
-  document.getElementById('homeNoticeList').innerHTML = state.homeNotices.length === 0 ? `<p class="text-[11px] text-t-muted text-center py-2">등록된 공지가 없습니다.</p>` : state.homeNotices.map(n => `<div class="flex items-center justify-between text-xs sub-box px-3 py-2 rounded-xl"><button onclick="pinMainHomeNotice('${n.id}')" class="mr-2 text-sm shrink-0 ${n.pinned ? 'text-amber-400' : 'text-t-muted'}">${n.pinned ? '★' : '☆'}</button><span class="flex-1 text-t-main font-semibold pr-2">${n.text}</span><button onclick="deleteHomeNotice('${n.id}')" class="text-t-muted hover:text-rose-400 text-xs shrink-0">✕</button></div>`).join('');
+  document.getElementById('homeMainPinnedNoticeText').innerHTML = mainNotice ? linkifyNoticeText(mainNotice.text) : '등록된 공지사항이 없습니다.';
+  document.getElementById('homeNoticeList').innerHTML = state.homeNotices.length === 0 ? `<p class="text-[11px] text-t-muted text-center py-2">등록된 공지가 없습니다.</p>` : state.homeNotices.map(n => `<div class="flex items-center justify-between text-xs sub-box px-3 py-2 rounded-xl"><button onclick="pinMainHomeNotice('${n.id}')" class="mr-2 text-sm shrink-0 ${n.pinned ? 'text-amber-400' : 'text-t-muted'}">${n.pinned ? '★' : '☆'}</button><span class="flex-1 text-t-main font-semibold pr-2 break-words">${linkifyNoticeText(n.text)}</span><button onclick="deleteHomeNotice('${n.id}')" class="text-t-muted hover:text-rose-400 text-xs shrink-0">✕</button></div>`).join('');
 }
 
 function applyUiTheme(themeName) {
@@ -1147,6 +1156,46 @@ function previewReverseFuelEff() {
   const resEl = document.getElementById('fcPreviewResult'); if (resEl) { resEl.textContent = `역산 연비: ${eff} km/L (왕복 ${oneTripFuel.toLocaleString()}원)`; resEl.dataset.eff = String(eff); resEl.dataset.price = String(price); }
 }
 function applyReversedFuelStats() { previewReverseFuelEff(); const resEl = document.getElementById('fcPreviewResult'); state.vehicleInfo.fuelEfficiency = Number(resEl?.dataset.eff) || 15.25; state.vehicleInfo.fuelPricePerLiter = Number(resEl?.dataset.price) || 1819; saveState(); renderBudget(); showToast('✅ 실측 연비 및 단가가 반영되었습니다!'); }
+// ⛽🛣️ 1회 왕복 [유류비 + 톨비] 세트 계산 (v7.1)
+// - 톨비: 평일은 '일반 왕복 톨비', 토·일·공휴일은 다자녀 20% 감면 자동 적용
+const KR_HOLIDAYS_2627 = ['2026-12-25', '2027-01-01', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09', '2027-03-01'];
+function isTollDiscountDay(dateStr) {
+  const d = new Date((dateStr || todayIsoGlobal) + 'T00:00:00'), wd = d.getDay();
+  return wd === 0 || wd === 6 || KR_HOLIDAYS_2627.includes(dateStr);
+}
+function calcOneTripTollCost(dateStr) {
+  const v = state.vehicleInfo || {}, base = Number(v.tollRoundTrip) || 11000, rate = v.tollDiscountRate !== undefined ? Number(v.tollDiscountRate) : 0.2;
+  const discount = isTollDiscountDay(dateStr);
+  return { toll: discount ? Math.round(base * (1 - rate) / 100) * 100 : base, discount, label: discount ? `다자녀${Math.round(rate * 100)}%톨비` : '일반톨비' };
+}
+function quickAddOneTripFuelAndToll() {
+  if (viewingArchiveIndex !== null) return showToast('과거 시즌 열람 중입니다.');
+  const resort = getCurrentResort(), date = document.getElementById('expDate').value || todayIsoGlobal;
+  const fuel = calcOneTripFuelCost(), t = calcOneTripTollCost(date), total = fuel + t.toll;
+  const dup = state.expenses.find(e => e.date === date && e.category === '주유·통행료');
+  if (dup && !confirm(`${date}에 이미 [${dup.item}] ${Number(dup.amount).toLocaleString()}원이 있어요. 그래도 추가할까요?`)) return;
+  const dayLabel = t.discount ? '주말' : '평일';
+  state.expenses.unshift({ id: 'exp_' + Date.now(), date, category: '주유·통행료', item: `${resort.shortName} ${dayLabel} 왕복 유류 ${fuel.toLocaleString()} + ${t.label} ${t.toll.toLocaleString()}`, amount: total });
+  state.expenses.sort((a, b) => b.date.localeCompare(a.date));
+  saveState(); renderBudget(); showToast(`🚗 ${dayLabel} 왕복 유류비+톨비 ${total.toLocaleString()}원 기록 완료!`);
+}
+// 최근 주유 단가만 빠르게 바꾸기
+function quickUpdateFuelPrice() {
+  const cur = state.vehicleInfo.fuelPricePerLiter || 1819;
+  const v = prompt('최근 주유한 휘발유 리터당 가격(원)을 입력하세요:', cur);
+  if (v === null) return; const n = Number(String(v).replace(/[^0-9.]/g, ''));
+  if (!n || n < 500 || n > 5000) return showToast('리터당 가격을 숫자로 입력해 주세요 (예: 1690).');
+  state.vehicleInfo.fuelPricePerLiter = Math.round(n); saveState(); renderBudget();
+  showToast(`⛽ 주유 단가 ${Math.round(n).toLocaleString()}원/L 반영 · 1회 왕복 유류비 ${calcOneTripFuelCost().toLocaleString()}원`);
+}
+// 평일 왕복 톨비(감면 전) 기준 바꾸기
+function quickUpdateTollBase() {
+  const cur = state.vehicleInfo.tollRoundTrip || 11000;
+  const v = prompt('평일 기준 왕복 하이패스 톨비(원)를 입력하세요.\n(토·일·공휴일은 다자녀 20% 감면이 자동 적용됩니다)', cur);
+  if (v === null) return; const n = Number(String(v).replace(/[^0-9]/g, ''));
+  if (!n) return showToast('톨비를 숫자로 입력해 주세요.');
+  state.vehicleInfo.tollRoundTrip = n; saveState(); renderBudget(); showToast(`🛣️ 평일 왕복 톨비 ${n.toLocaleString()}원으로 저장했어요.`);
+}
 function calcOneTripFuelCost() { const resort = getCurrentResort(), v = state.vehicleInfo; return Math.round(((Number(state.roundTripKm) || resort.roundTripKm || 220) / (Number(v.fuelEfficiency) || 15.25)) * (Number(v.fuelPricePerLiter) || 1819) / 10) * 10; }
 function quickAddOneTripFuelOnly() { if (viewingArchiveIndex !== null) return showToast('과거 시즌 열람 중입니다.'); const resort = getCurrentResort(), fuelCost = calcOneTripFuelCost(), date = document.getElementById('expDate').value || todayIsoGlobal; state.expenses.unshift({ id: 'exp_' + Date.now(), date, category: '주유·통행료', item: `${resort.shortName} 1회 왕복 유류비`, amount: fuelCost }); saveState(); renderBudget(); showToast(`⛽ 1회 왕복 유류비 (${fuelCost.toLocaleString()}원) 기록 완료!`); }
 function presetTollInputFocus() { const resort = getCurrentResort(); document.getElementById('expCategory').value = '주유·통행료'; document.getElementById('expItem').value = `${resort.shortName} 하이패스 통행료`; document.getElementById('expAmount').value = ''; document.getElementById('expAmount').focus(); }
@@ -1185,7 +1234,8 @@ function renderBudget() {
   document.getElementById('kmRouteTitle').textContent = `🚗 수원 ↔ ${resort.shortName} 왕복 거리 적립`;
   const tripCount = getCompletedVisitDatesForMember(dObj, 'ALL').size, roundKm = Number(dObj.roundTripKm) || 220, totalKm = tripCount * roundKm;
   document.getElementById('roundTripKmText').textContent = `${roundKm} km`; document.getElementById('tripCountForKmText').textContent = `${tripCount} 회`; document.getElementById('totalAccumulatedKmText').textContent = `${totalKm.toLocaleString()} km`;
-  document.getElementById('fuelTollCalcInfo').textContent = `연비 ${state.vehicleInfo.fuelEfficiency}km/L · ${state.vehicleInfo.fuelPricePerLiter.toLocaleString()}원/L ➔ 1회 왕복 유류비 약 ${calcOneTripFuelCost().toLocaleString()}원`;
+  { const vi = state.vehicleInfo, tb = Number(vi.tollRoundTrip) || 11000, td = Math.round(tb * (1 - (vi.tollDiscountRate ?? 0.2)) / 100) * 100, fc = calcOneTripFuelCost();
+    document.getElementById('fuelTollCalcInfo').innerHTML = `연비 ${vi.fuelEfficiency}km/L · ${Number(vi.fuelPricePerLiter).toLocaleString()}원/L ➔ 유류 ${fc.toLocaleString()}원<br>톨비 평일 ${tb.toLocaleString()} · 주말·공휴일 ${td.toLocaleString()}원 ➔ <span class="text-emerald-400">1회 왕복 ${(fc + tb).toLocaleString()} / ${(fc + td).toLocaleString()}원</span>`; }
   const expenses = dObj.expenses || [], varSum = expenses.reduce((s, x) => s + x.amount, 0), totalSpend = (Number(dObj.preSeasonFixedSpend) || 0) + varSum, budget = Number(dObj.seasonBudget) || 3000000;
   document.getElementById('budgetHeaderChip').textContent = `${totalKm}km · ${(totalSpend / 10000).toFixed(1)}만`;
   document.getElementById('totalSeasonSpendText').textContent = totalSpend.toLocaleString() + '원';
@@ -1355,9 +1405,22 @@ function decrementBadgeDirect(e, badgeId, badgeType) {
   else { if (!state.charBadgeCounts[member]) return; const cur = state.charBadgeCounts[member][badgeId] || 0; if (cur > 0) state.charBadgeCounts[member][badgeId] = cur - 1; }
   saveState(); renderCharBadgeAwardChips(); renderGrowthAndBadges(); showToast(`${member} 수동 적립 뱃지 1개 차감되었습니다.`);
 }
+// v7.1: 원터치 수여 칩은 '이번에 직접 누른 횟수'만 표시 (누적값으로 미리 채워 보이지 않음)
+let todayCharAwardTaps = {};   // { 멤버: { 뱃지id: 이번에 누른 횟수 } } · 일기 저장/취소 시 0으로 초기화
+function awardCharBadgeTap(badgeId) {
+  const member = state.selectedBadgeMember || '아빠';
+  if (!todayCharAwardTaps[member]) todayCharAwardTaps[member] = {};
+  todayCharAwardTaps[member][badgeId] = (todayCharAwardTaps[member][badgeId] || 0) + 1;
+  incrementBadgeDirect(badgeId, 'char_count');
+}
+function undoCharBadgeTap(e, badgeId) {
+  const member = state.selectedBadgeMember || '아빠', taps = todayCharAwardTaps[member] || {};
+  if (!taps[badgeId]) return; taps[badgeId]--;
+  decrementBadgeDirect(e, badgeId, 'char_count'); renderCharBadgeAwardChips(); showToast('방금 수여한 뱃지 1개를 취소했어요.');
+}
 function renderCharBadgeAwardChips() {
-  const member = state.selectedBadgeMember || '아빠', counts = state.charBadgeCounts[member] || {};
-  document.getElementById('charBadgeAwardChips').innerHTML = getBadgesForMember(member).filter(b => b.type === 'char_count').map(b => { const cnt = counts[b.id] || 0; return `<button type="button" onclick="incrementBadgeDirect('${b.id}', 'char_count')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition flex items-center space-x-1 ${cnt > 0 ? 'bg-amber-400 text-slate-950 border-amber-300 font-black' : 'input-box text-t-sub'}"><span>${b.icon} ${b.title}</span><span class="px-1 rounded bg-black/20 text-[10px]">+${cnt}</span></button>`; }).join('');
+  const member = state.selectedBadgeMember || '아빠', counts = state.charBadgeCounts[member] || {}, taps = todayCharAwardTaps[member] || {};
+  document.getElementById('charBadgeAwardChips').innerHTML = getBadgesForMember(member).filter(b => b.type === 'char_count').map(b => { const t = taps[b.id] || 0, total = counts[b.id] || 0; return `<button type="button" onclick="awardCharBadgeTap('${b.id}')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition flex items-center space-x-1 ${t > 0 ? 'bg-amber-400 text-slate-950 border-amber-300 font-black' : 'input-box text-t-sub'}"><span>${b.icon} ${b.title}</span>${t > 0 ? `<span class="px-1 rounded bg-black/20 text-[10px]">+${t}</span><span onclick="undoCharBadgeTap(event, '${b.id}')" class="px-1 rounded bg-black/30 text-[10px]">↺</span>` : `<span class="text-[9px] opacity-60">(누적 ${total})</span>`}</button>`; }).join('');
 }
 function toggleDiaryMember(btn) {
   const active = btn.classList.contains('bg-t-accent'), km = getKidsMetaList().find(x => x.id === btn.dataset.kid), lbl = km ? km.label : btn.dataset.kid;
@@ -1384,6 +1447,7 @@ function editVisitDiary(diaryId) {
 }
 
 function cancelDiaryForm() {
+  todayCharAwardTaps = {}; if (document.getElementById('charBadgeAwardChips')) renderCharBadgeAwardChips();
   editingDiaryId = null; document.getElementById('diaryEditModeBanner').classList.add('hidden'); document.getElementById('diaryFormHeaderTitle').textContent = '통합 출격 기록 쓰기 & 사진 등록'; document.getElementById('saveDiarySubmitBtn').textContent = '출격 기록 저장 & 시간·뱃지 적립';
   document.getElementById('diaryDate').value = todayIsoGlobal; document.getElementById('diaryArriveTime').value = '10:30'; document.getElementById('diaryDepartSkiTime').value = '16:30'; document.getElementById('diaryNote').value = '';
   selectedDiaryActivities = ['ski'];
@@ -1555,7 +1619,7 @@ function renderGrowthAndBadges() {
     `;
   }).join('');
 
-  document.getElementById('kidBadgesGrid').innerHTML = badgeStates.filter(b => state.badgeCatFilter === 'ALL' || b.cat === state.badgeCatFilter).map(b => {
+  document.getElementById('kidBadgesGrid').innerHTML = badgeStates.filter(b => { const f = state.badgeCatFilter === 'RESORT' ? 'ACT' : (state.badgeCatFilter || 'ALL'); return f === 'ALL' || b.cat === f; }).map(b => {
     if (['milestone', 'activity_milestone', 'combo_ski_ocean', 'all_activities'].includes(b.type)) {
       const unlocked = b.count > 0;
       return `<div class="p-2.5 rounded-xl border text-center transition ${unlocked ? 'bg-amber-500/20 border-amber-400 shadow-md' : 'sub-box opacity-45 grayscale'}"><div class="text-xl mb-1">${b.icon}</div><div class="text-[11px] font-black ${unlocked ? 'text-t-main' : 'text-t-muted'}">${b.title}</div><span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-black ${unlocked ? 'bg-amber-400 text-slate-950' : 'bg-slate-700 text-slate-400'}">${unlocked ? '달성 완료' : b.desc}</span></div>`;
@@ -1868,3 +1932,69 @@ function switchPassViewerSide(side) { switchSeasonPassSide(side); }             
 function togglePassZoomMode() { flipSeasonPassSide(); }                                       // 카드 이미지 터치 → 앞/뒷면 전환
 function triggerPassUploadFromFullscreen() { triggerUploadFromFullscreenViewer(); }          // 전체화면에서 사진 변경
 function syncDiaryHoursFromTimes() { recalcDiaryActivityTimeSplit(); }                       // 도착/출발 시각 바꾸면 활동 시간 재계산
+
+
+// =========================================================================
+// [v7.1] 긴 이미지(시즌권 여러 장을 세로로 이어 붙인 사진) → 자동 분할 → 프로필 앞/뒷면 일괄 등록
+//   순서: 자녀(1호→2호→3호) → 아빠, 각자 [앞면, 뒷면]
+//   카드 사이의 밝은 경계선을 찾아서 자르고, 미리보기에서 확인 후 저장합니다.
+// =========================================================================
+let pendingLongPassSlices = null;
+function getPassImportMemberOrder() {
+  const kids = Object.keys(state.kidLevels || {});
+  return [...kids, '아빠'].filter(m => state.profiles && state.profiles[m]);
+}
+function loadImageFromFile(file) {
+  return new Promise((resolve, reject) => { const url = URL.createObjectURL(file); const img = new Image(); img.onload = () => resolve(img); img.onerror = reject; img.src = url; });
+}
+function findLongImageCutRows(img, pieces) {
+  // 계산을 빠르게 하려고 폭 120px로 줄여서 줄(row)별 밝기·얼룩을 측정
+  const sw = 120, sh = Math.round(img.height * (sw / img.width)), c = document.createElement('canvas'); c.width = sw; c.height = sh;
+  const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, sw, sh); const data = ctx.getImageData(0, 0, sw, sh).data;
+  const mean = new Float32Array(sh), sd = new Float32Array(sh);
+  for (let y = 0; y < sh; y++) { let s = 0, s2 = 0; for (let x = 0; x < sw; x++) { const i = (y * sw + x) * 4, g = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2]; s += g; s2 += g * g; } mean[y] = s / sw; sd[y] = Math.sqrt(Math.max(0, s2 / sw - (s / sw) ** 2)); }
+  const isGap = y => mean[y] > 225 && sd[y] < 25;
+  // 맨 아래 흰 여백·스캔앱 워터마크 제거: 아래에서부터 '내용이 계속되는 구간'의 끝을 찾음
+  let end = sh - 1; for (let y = sh - 1, run = 0; y >= 0; y--) { if (!isGap(y)) { run++; if (run > sh / pieces * 0.3) { end = y + run; break; } } else run = 0; }
+  let start = 0; while (start < end && isGap(start)) start++;
+  const cuts = [start], step = (end - start) / pieces, win = Math.round(step * 0.03);
+  for (let k = 1; k < pieces; k++) {
+    const exp = Math.round(start + step * k); let best = exp, bestScore = -1e9;
+    for (let y = Math.max(start + 1, exp - win); y <= Math.min(end - 1, exp + win); y++) { const score = mean[y] - sd[y] * 2 - Math.abs(y - exp) * 0.05; if (score > bestScore) { bestScore = score; best = y; } }
+    cuts.push(best);
+  }
+  cuts.push(end);
+  const scale = img.height / sh; return cuts.map(y => Math.round(y * scale));
+}
+function cropImageToDataUrl(img, y0, y1, maxW = 720) {
+  const h0 = y1 - y0, w = Math.min(maxW, img.width), h = Math.round(h0 * (w / img.width)), c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.getContext('2d').drawImage(img, 0, y0, img.width, h0, 0, 0, w, h); return c.toDataURL('image/jpeg', 0.62);
+}
+async function handleLongPassImageImport(e) {
+  const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
+  const members = getPassImportMemberOrder(), pieces = members.length * 2;
+  showToast('✂️ 긴 이미지를 시즌권별로 나누는 중...');
+  try {
+    const img = await loadImageFromFile(f), cuts = findLongImageCutRows(img, pieces), slices = [];
+    members.forEach((m, mi) => { ['front', 'back'].forEach((side, si) => { const idx = mi * 2 + si; slices.push({ member: m, side, src: cropImageToDataUrl(img, cuts[idx], cuts[idx + 1]) }); }); });
+    pendingLongPassSlices = slices; showLongPassPreview();
+  } catch (err) { showToast('이미지를 읽지 못했습니다. JPG/PNG 사진으로 다시 시도해 주세요.'); }
+}
+function showLongPassPreview() {
+  let ov = document.getElementById('longPassPreviewOverlay');
+  if (!ov) { ov = document.createElement('div'); ov.id = 'longPassPreviewOverlay'; ov.className = 'fixed inset-0 z-[200] bg-black/85 flex items-center justify-center p-3'; document.body.appendChild(ov); }
+  ov.innerHTML = `<div class="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl bg-slate-900 border border-slate-700 p-3 space-y-3">
+    <p class="text-sm font-black text-white">🎫 시즌권 자동 분할 미리보기</p>
+    <p class="text-[11px] text-slate-400">이름과 앞/뒷면이 맞는지 확인한 뒤 저장해 주세요. 기존 시즌권 사진은 새 사진으로 바뀝니다.</p>
+    <div class="grid grid-cols-4 gap-1.5">${pendingLongPassSlices.map(s => `<div class="space-y-0.5"><img src="${s.src}" class="w-full aspect-[5/8] object-contain bg-black rounded" /><p class="text-[10px] font-black text-center ${s.side === 'front' ? 'text-sky-400' : 'text-emerald-400'}">${s.member} ${s.side === 'front' ? '앞' : '뒤'}</p></div>`).join('')}</div>
+    <div class="grid grid-cols-2 gap-2"><button type="button" onclick="closeLongPassPreview()" class="py-2.5 rounded-xl bg-slate-700 text-slate-200 font-black text-xs">취소</button><button type="button" onclick="applyLongPassSlices()" class="py-2.5 rounded-xl bg-sky-500 text-slate-950 font-black text-xs">✅ 프로필에 저장</button></div></div>`;
+  ov.classList.remove('hidden');
+}
+function closeLongPassPreview() { pendingLongPassSlices = null; const ov = document.getElementById('longPassPreviewOverlay'); if (ov) ov.remove(); }
+function applyLongPassSlices() {
+  if (!pendingLongPassSlices) return;
+  pendingLongPassSlices.forEach(s => { const p = state.profiles[s.member]; if (!p) return; if (s.side === 'front') p.passCardPhoto = s.src; else p.passCardBackPhoto = s.src; });
+  const n = pendingLongPassSlices.length; closeLongPassPreview();
+  saveState(); renderHomeDashboard(); if (!document.getElementById('profileModal').classList.contains('hidden')) renderProfileModalContent();
+  showToast(`🎫 가족 시즌권 ${n}장(앞/뒷면)이 프로필에 저장되었습니다!`);
+}
