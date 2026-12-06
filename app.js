@@ -1945,7 +1945,11 @@ function getPassImportMemberOrder() {
   return [...kids, '아빠'].filter(m => state.profiles && state.profiles[m]);
 }
 function loadImageFromFile(file) {
-  return new Promise((resolve, reject) => { const url = URL.createObjectURL(file); const img = new Image(); img.onload = () => resolve(img); img.onerror = reject; img.src = url; });
+  return new Promise((resolve, reject) => {
+    const img = new Image(); img.onload = () => resolve(img);
+    img.onerror = () => { const r = new FileReader(); r.onload = ev => { const i2 = new Image(); i2.onload = () => resolve(i2); i2.onerror = () => reject(new Error('사진 파일을 열 수 없어요 (형식: ' + (file.type || '알 수 없음') + ')')); i2.src = ev.target.result; }; r.onerror = () => reject(new Error('파일 읽기 실패')); r.readAsDataURL(file); };
+    img.src = URL.createObjectURL(file);
+  });
 }
 function findLongImageCutRows(img, pieces) {
   // 계산을 빠르게 하려고 폭 120px로 줄여서 줄(row)별 밝기·얼룩을 측정
@@ -1964,11 +1968,12 @@ function findLongImageCutRows(img, pieces) {
     cuts.push(best);
   }
   cuts.push(end);
+  c.width = 0; c.height = 0;   // 아이폰 메모리 확보 (캔버스 해제)
   const scale = img.height / sh; return cuts.map(y => Math.round(y * scale));
 }
 function cropImageToDataUrl(img, y0, y1, maxW = 720) {
   const h0 = y1 - y0, w = Math.min(maxW, img.width), h = Math.round(h0 * (w / img.width)), c = document.createElement('canvas'); c.width = w; c.height = h;
-  c.getContext('2d').drawImage(img, 0, y0, img.width, h0, 0, 0, w, h); return c.toDataURL('image/jpeg', 0.62);
+  c.getContext('2d').drawImage(img, 0, y0, img.width, h0, 0, 0, w, h); const url = c.toDataURL('image/jpeg', 0.62); c.width = 0; c.height = 0; return url;
 }
 async function handleLongPassImageImport(e) {
   const f = e.target.files?.[0]; e.target.value = ''; if (!f) return;
@@ -1978,16 +1983,16 @@ async function handleLongPassImageImport(e) {
     const img = await loadImageFromFile(f), cuts = findLongImageCutRows(img, pieces), slices = [];
     members.forEach((m, mi) => { ['front', 'back'].forEach((side, si) => { const idx = mi * 2 + si; slices.push({ member: m, side, src: cropImageToDataUrl(img, cuts[idx], cuts[idx + 1]) }); }); });
     pendingLongPassSlices = slices; showLongPassPreview();
-  } catch (err) { showToast('이미지를 읽지 못했습니다. JPG/PNG 사진으로 다시 시도해 주세요.'); }
+  } catch (err) { alert('시즌권 이미지 처리 중 문제가 생겼어요.\n' + (err && err.message ? err.message : err) + '\n\n이 화면을 캡처해서 보내 주세요.'); }
 }
 function showLongPassPreview() {
   let ov = document.getElementById('longPassPreviewOverlay');
-  if (!ov) { ov = document.createElement('div'); ov.id = 'longPassPreviewOverlay'; ov.className = 'fixed inset-0 z-[200] bg-black/85 flex items-center justify-center p-3'; document.body.appendChild(ov); }
-  ov.innerHTML = `<div class="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl bg-slate-900 border border-slate-700 p-3 space-y-3">
+  if (!ov) { ov = document.createElement('div'); ov.id = 'longPassPreviewOverlay'; ov.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:12px;'; document.body.appendChild(ov); }
+  ov.innerHTML = `<div style="width:100%;max-width:28rem;max-height:92vh;overflow-y:auto;border-radius:16px;background:#0f172a;border:1px solid #334155;padding:12px;" class="space-y-3">
     <p class="text-sm font-black text-white">🎫 시즌권 자동 분할 미리보기</p>
     <p class="text-[11px] text-slate-400">이름과 앞/뒷면이 맞는지 확인한 뒤 저장해 주세요. 기존 시즌권 사진은 새 사진으로 바뀝니다.</p>
-    <div class="grid grid-cols-4 gap-1.5">${pendingLongPassSlices.map(s => `<div class="space-y-0.5"><img src="${s.src}" class="w-full aspect-[5/8] object-contain bg-black rounded" /><p class="text-[10px] font-black text-center ${s.side === 'front' ? 'text-sky-400' : 'text-emerald-400'}">${s.member} ${s.side === 'front' ? '앞' : '뒤'}</p></div>`).join('')}</div>
-    <div class="grid grid-cols-2 gap-2"><button type="button" onclick="closeLongPassPreview()" class="py-2.5 rounded-xl bg-slate-700 text-slate-200 font-black text-xs">취소</button><button type="button" onclick="applyLongPassSlices()" class="py-2.5 rounded-xl bg-sky-500 text-slate-950 font-black text-xs">✅ 프로필에 저장</button></div></div>`;
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">${pendingLongPassSlices.map(s => `<div class="space-y-0.5"><img src="${s.src}" style="width:100%;aspect-ratio:5/8;object-fit:contain;background:#000;border-radius:4px;" /><p class="text-[10px] font-black text-center ${s.side === 'front' ? 'text-sky-400' : 'text-emerald-400'}">${s.member} ${s.side === 'front' ? '앞' : '뒤'}</p></div>`).join('')}</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;"><button type="button" onclick="closeLongPassPreview()" style="padding:10px;border-radius:12px;background:#334155;color:#e2e8f0;font-weight:900;font-size:12px;">취소</button><button type="button" onclick="applyLongPassSlices()" style="padding:10px;border-radius:12px;background:#0ea5e9;color:#020617;font-weight:900;font-size:12px;">✅ 프로필에 저장</button></div></div>`;
   ov.classList.remove('hidden');
 }
 function closeLongPassPreview() { pendingLongPassSlices = null; const ov = document.getElementById('longPassPreviewOverlay'); if (ov) ov.remove(); }
