@@ -1,9 +1,6 @@
-// =========================================================================
-// 1. 보안 인증 & 세션 토큰 스토리지 & 비식별 기본값 (v6.7)
-// =========================================================================
-const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxz_f7IDUyKD6kBcRuRNhygIrbe0Sls40q2Jb4VbT0kpZGJ4Y78DBjpm6zheZJqt3_q/exec';
-const STORAGE_KEY = 'VIVALDI_2627_FAMILY_SKI_APP_V66';
-const SNAPSHOT_KEY = 'VIVALDI_2627_AUTO_SNAPSHOTS_V66';
+const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbyHu_eL1ih3tToXYsUlFDBZkcEepMr-mpT9-QjYlj3NQjgBrDxuUUoKXTYiNShTq-PVjw/exec';
+const STORAGE_KEY = 'VIVALDI_2627_FAMILY_SKI_APP_V70';
+const SNAPSHOT_KEY = 'VIVALDI_2627_AUTO_SNAPSHOTS_V70';
 const AUTH_TOKEN_KEY = 'VIVALDI_2627_AUTH_TOKEN';
 const AUTH_EXP_KEY = 'VIVALDI_2627_AUTH_EXPIRES';
 
@@ -26,9 +23,7 @@ function getStoredSessionToken() {
   const lTok = safeStorage.get(AUTH_TOKEN_KEY);
   const lExp = Number(safeStorage.get(AUTH_EXP_KEY)) || 0;
   if (lTok && (lExp === 0 || lExp > Date.now())) return lTok;
-  if (lTok && lExp > 0 && lExp <= Date.now()) {
-    clearStoredSessionToken();
-  }
+  if (lTok && lExp > 0 && lExp <= Date.now()) clearStoredSessionToken();
   return '';
 }
 
@@ -53,9 +48,17 @@ let isAppUnlocked = false;
 let lockCountdownTimer = null;
 let liveClockTimer = null;
 
-// =========================================================================
-// 2. 홈 화면 대형 멀티 시계 위젯 (5종 + 가로모드 꽉 찬 확대 + 한글 초 단위 표기)
-// =========================================================================
+const ACTIVITY_TYPES = [
+  { id: 'ski', icon: '🎿', label: '스키·보드', short: '스', badgeCls: 'bg-sky-500/20 text-sky-400 border-sky-400/50', pillCls: 'bg-sky-500 text-slate-950' },
+  { id: 'ocean', icon: '🏊', label: '오션월드·찜질', short: '오', badgeCls: 'bg-cyan-500/20 text-cyan-400 border-cyan-400/50', pillCls: 'bg-cyan-400 text-slate-950' },
+  { id: 'snowy', icon: '❄️', label: '스노위랜드', short: '눈', badgeCls: 'bg-indigo-500/20 text-indigo-300 border-indigo-400/50', pillCls: 'bg-indigo-500 text-white' },
+  { id: 'cable', icon: '🚡', label: '삼악산케이블카', short: '케', badgeCls: 'bg-emerald-500/20 text-emerald-400 border-emerald-400/50', pillCls: 'bg-emerald-400 text-slate-950' }
+];
+
+function getActivityMeta(id) {
+  return ACTIVITY_TYPES.find(x => x.id === id) || ACTIVITY_TYPES[0];
+}
+
 const CLOCK_STYLES = [
   { id: 'digital', label: '전자시계' },
   { id: 'analog', label: '아날로그' },
@@ -78,42 +81,36 @@ function numberToKoreanNum(n) {
   if (n === 0) return '영';
   const tensWords = ['', '십', '이십', '삼십', '사십', '오십'];
   const onesWords = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구'];
-  const t = Math.floor(n / 10);
-  const o = n % 10;
-  return `${tensWords[t]}${onesWords[o]}`;
+  return `${tensWords[Math.floor(n / 10)]}${onesWords[n % 10]}`;
 }
 
 function formatKoreanTime(h24, m, s) {
   const hourWords = ['열두', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한'];
-  const h12 = h24 % 12;
   const period = h24 < 12 ? '오전' : '오후';
-  const hStr = hourWords[h12] + ' 시';
+  const hStr = hourWords[h24 % 12] + ' 시';
   const mStr = m === 0 ? '정각' : `${numberToKoreanNum(m)} 분`;
   const sStr = `${numberToKoreanNum(s)} 초`;
   return { period, mainText: `${hStr} ${mStr} ${sStr}` };
 }
 
-function buildAnalogSvg(h24, m, s, sizePx = 56, showSecond = true, extraCls = '') {
-  const cx = 50, cy = 50;
+function buildAnalogClockSvg(h24, m, s, sizePx = 56, showSecond = true, extraCls = '') {
   const hDeg = ((h24 % 12) + m / 60) * 30;
   const mDeg = (m + s / 60) * 6;
   const sDeg = s * 6;
   let ticks = '';
   for (let i = 0; i < 12; i++) {
-    const ang = i * 30;
     const isMain = i % 3 === 0;
-    ticks += `<line x1="50" y1="${isMain ? 6 : 8}" x2="50" y2="13" stroke="currentColor" stroke-width="${isMain ? 2.5 : 1.5}" stroke-linecap="round" transform="rotate(${ang} 50 50)" opacity="${isMain ? 0.95 : 0.45}" />`;
+    ticks += `<line x1="50" y1="${isMain ? 6 : 8}" x2="50" y2="13" stroke="currentColor" stroke-width="${isMain ? 2.5 : 1.5}" stroke-linecap="round" transform="rotate(${i * 30} 50 50)" opacity="${isMain ? 0.95 : 0.45}" />`;
   }
   return `
     <svg viewBox="0 0 100 100" style="width:${sizePx}px;height:${sizePx}px;" class="text-t-main shrink-0 ${extraCls}">
-      <circle cx="${cx}" cy="${cy}" r="46" fill="none" stroke="currentColor" stroke-width="3" opacity="0.25" />
+      <circle cx="50" cy="50" r="46" fill="none" stroke="currentColor" stroke-width="3" opacity="0.25" />
       ${ticks}
       <line x1="50" y1="50" x2="50" y2="24" stroke="currentColor" stroke-width="4" stroke-linecap="round" transform="rotate(${hDeg} 50 50)" />
       <line x1="50" y1="50" x2="50" y2="14" stroke="var(--accent)" stroke-width="2.8" stroke-linecap="round" transform="rotate(${mDeg} 50 50)" />
       ${showSecond ? `<line x1="50" y1="58" x2="50" y2="11" stroke="#fb7185" stroke-width="1.6" stroke-linecap="round" transform="rotate(${sDeg} 50 50)" />` : ''}
       <circle cx="50" cy="50" r="3.5" fill="var(--accent)" />
-    </svg>
-  `;
+    </svg>`;
 }
 
 function buildSecondOnlySvg(s, sizePx = 46, extraCls = '') {
@@ -129,72 +126,31 @@ function buildSecondOnlySvg(s, sizePx = 46, extraCls = '') {
       <text x="50" y="72" text-anchor="middle" font-size="18" font-weight="900" fill="currentColor">${String(s).padStart(2, '0')}s</text>
       <line x1="50" y1="56" x2="50" y2="12" stroke="#fb7185" stroke-width="2.5" stroke-linecap="round" transform="rotate(${sDeg} 50 50)" />
       <circle cx="50" cy="50" r="3" fill="#fb7185" />
-    </svg>
-  `;
+    </svg>`;
 }
 
 function renderMultiClockWidget() {
   const container = document.getElementById('multiClockContainer');
   const badge = document.getElementById('clockStyleBadge');
   if (!container) return;
-
   const styleId = state.clockStyle || 'digital';
   const meta = CLOCK_STYLES.find(x => x.id === styleId) || CLOCK_STYLES[0];
   if (badge) badge.textContent = meta.label;
-
   const now = new Date();
-  const h = now.getHours();
-  const m = now.getMinutes();
-  const s = now.getSeconds();
-  const hh = String(h).padStart(2, '0');
-  const mm = String(m).padStart(2, '0');
-  const ss = String(s).padStart(2, '0');
+  const h = now.getHours(), m = now.getMinutes(), s = now.getSeconds();
+  const hh = String(h).padStart(2, '0'), mm = String(m).padStart(2, '0'), ss = String(s).padStart(2, '0');
 
   if (styleId === 'digital') {
-    container.innerHTML = `
-      <div class="w-full text-center py-0.5 flex items-center justify-center">
-        <div class="clock-land-digital font-mono text-2xl sm:text-3xl font-black text-t-accent tracking-wider leading-none">
-          ${hh}:${mm}<span class="clock-land-digital-sec text-lg sm:text-xl text-t-main">:${ss}</span>
-        </div>
-      </div>
-    `;
+    container.innerHTML = `<div class="w-full text-center py-0.5 flex items-center justify-center"><div class="clock-land-digital font-mono text-2xl sm:text-3xl font-black text-t-accent tracking-wider leading-none">${hh}:${mm}<span class="clock-land-digital-sec text-lg sm:text-xl text-t-main">:${ss}</span></div></div>`;
   } else if (styleId === 'analog') {
-    container.innerHTML = `
-      <div class="flex items-center justify-center py-0.5">
-        ${buildAnalogClockSvg(h, m, s, 64, true, 'clock-land-svg-main')}
-      </div>
-    `;
+    container.innerHTML = `<div class="flex items-center justify-center py-0.5">${buildAnalogClockSvg(h, m, s, 64, true, 'clock-land-svg-main')}</div>`;
   } else if (styleId === 'hybrid') {
-    container.innerHTML = `
-      <div class="flex items-center justify-center space-x-3 w-full">
-        ${buildAnalogClockSvg(h, m, s, 52, true, 'clock-land-svg-hybrid')}
-        <div class="text-left">
-          <div class="clock-land-hybrid-num font-mono text-base sm:text-lg font-black text-t-main leading-tight">${hh}:${mm}:${ss}</div>
-          <span class="text-[9px] font-bold text-t-muted">24H HYBRID</span>
-        </div>
-      </div>
-    `;
+    container.innerHTML = `<div class="flex items-center justify-center space-x-3 w-full">${buildAnalogClockSvg(h, m, s, 52, true, 'clock-land-svg-hybrid')}<div class="text-left"><div class="clock-land-hybrid-num font-mono text-base sm:text-lg font-black text-t-main leading-tight">${hh}:${mm}:${ss}</div><span class="text-[9px] font-bold text-t-muted">24H HYBRID</span></div></div>`;
   } else if (styleId === 'korean') {
     const ko = formatKoreanTime(h, m, s);
-    container.innerHTML = `
-      <div class="text-center w-full px-1">
-        <span class="clock-land-ko-sub text-[10px] font-black text-t-accent block leading-none">${ko.period}</span>
-        <div class="clock-land-ko-main text-xs sm:text-sm font-black text-t-main mt-1 tracking-tight break-keep leading-snug">${ko.mainText}</div>
-      </div>
-    `;
+    container.innerHTML = `<div class="text-center w-full px-1"><span class="clock-land-ko-sub text-[10px] font-black text-t-accent block leading-none">${ko.period}</span><div class="clock-land-ko-main text-xs sm:text-sm font-black text-t-main mt-1 tracking-tight break-keep leading-snug">${ko.mainText}</div></div>`;
   } else if (styleId === 'dual') {
-    container.innerHTML = `
-      <div class="flex items-center justify-center space-x-3 w-full">
-        <div class="flex flex-col items-center">
-          ${buildAnalogClockSvg(h, m, s, 50, false, 'clock-land-svg-dual-a')}
-          <span class="text-[8px] font-bold text-t-muted mt-0.5">시·분</span>
-        </div>
-        <div class="flex flex-col items-center">
-          ${buildSecondOnlySvg(s, 44, 'clock-land-svg-dual-b')}
-          <span class="text-[8px] font-bold text-rose-400 mt-0.5">초(SEC)</span>
-        </div>
-      </div>
-    `;
+    container.innerHTML = `<div class="flex items-center justify-center space-x-3 w-full"><div class="flex flex-col items-center">${buildAnalogClockSvg(h, m, s, 50, false, 'clock-land-svg-dual-a')}<span class="text-[8px] font-bold text-t-muted mt-0.5">시·분</span></div><div class="flex flex-col items-center">${buildSecondOnlySvg(s, 44, 'clock-land-svg-dual-b')}<span class="text-[8px] font-bold text-rose-400 mt-0.5">초(SEC)</span></div></div>`;
   }
 }
 
@@ -204,93 +160,91 @@ function startLiveDigitalClock() {
   liveClockTimer = setInterval(renderMultiClockWidget, 1000);
 }
 
-// =========================================================================
-// 3. 사용자 전체 바탕화면 사진 배경 & 흐릿함(Blur) · 어둡기 조절
-// =========================================================================
 function applyCustomWallpaperRender() {
   const bgEl = document.getElementById('customWallpaperBg');
   const ovEl = document.getElementById('customWallpaperOverlay');
   if (!bgEl || !ovEl) return;
-
   const blurPx = Number(state.wallpaperBlur ?? 6);
   const dimPct = Number(state.wallpaperDim ?? 55);
-
   document.documentElement.style.setProperty('--wp-blur', `${blurPx}px`);
   document.documentElement.style.setProperty('--wp-dim', (dimPct / 100).toFixed(2));
-
-  const blurLbl = document.getElementById('wpBlurValLabel');
-  const dimLbl = document.getElementById('wpDimValLabel');
-  const blurSlider = document.getElementById('wpBlurSlider');
-  const dimSlider = document.getElementById('wpDimSlider');
+  const blurLbl = document.getElementById('wpBlurValLabel'), dimLbl = document.getElementById('wpDimValLabel');
+  const blurSlider = document.getElementById('wpBlurSlider'), dimSlider = document.getElementById('wpDimSlider');
   if (blurLbl) blurLbl.textContent = `${blurPx}px`;
   if (dimLbl) dimLbl.textContent = `${dimPct}%`;
   if (blurSlider) blurSlider.value = blurPx;
   if (dimSlider) dimSlider.value = dimPct;
-
   if (state.customWallpaper) {
     bgEl.style.backgroundImage = `url('${state.customWallpaper}')`;
-    bgEl.classList.remove('hidden');
-    ovEl.classList.remove('hidden');
+    bgEl.classList.remove('hidden'); ovEl.classList.remove('hidden');
   } else {
-    bgEl.classList.add('hidden');
-    ovEl.classList.add('hidden');
+    bgEl.classList.add('hidden'); ovEl.classList.add('hidden');
   }
 }
+function updateWallpaperSliderStyle() { state.wallpaperBlur = Number(document.getElementById('wpBlurSlider').value); state.wallpaperDim = Number(document.getElementById('wpDimSlider').value); applyCustomWallpaperRender(); saveState(false); }
+async function handleCustomWallpaperUpload(e) { const f = e.target.files?.[0]; if (!f) return; state.customWallpaper = await compressPhotoFile(f, 1080); e.target.value = ''; applyCustomWallpaperRender(); saveState(false); showToast('🖼️ 앱 전체 바탕화면 배경 사진이 적용되었습니다!'); }
+function clearCustomWallpaper() { state.customWallpaper = ''; applyCustomWallpaperRender(); saveState(false); showToast('기본 테마 단색 배경으로 복원되었습니다.'); }
 
-function updateWallpaperSliderStyle() {
-  state.wallpaperBlur = Number(document.getElementById('wpBlurSlider').value);
-  state.wallpaperDim = Number(document.getElementById('wpDimSlider').value);
-  applyCustomWallpaperRender();
-  saveState(false);
-}
-
-async function handleCustomWallpaperUpload(e) {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  state.customWallpaper = await compressPhotoFile(file, 1080);
-  e.target.value = '';
-  applyCustomWallpaperRender();
-  saveState(false);
-  showToast('🖼️ 앱 전체 바탕화면 배경 사진이 적용되었습니다!');
-}
-
-function clearCustomWallpaper() {
-  state.customWallpaper = '';
-  applyCustomWallpaperRender();
-  saveState(false);
-  showToast('기본 테마 단색 배경으로 복원되었습니다.');
-}
-
-// =========================================================================
-// 4. 중복 없는 방문 횟수 & 리조트 프리셋 데이터
-// =========================================================================
 function getCompletedVisitDatesForMember(dObj, member = 'ALL') {
   const set = new Set();
   (dObj.diaries || []).forEach(d => {
     if (!d || !d.date) return;
-    if (member === 'ALL' || member === '아빠' || (d.members || []).includes(member)) {
-      set.add(d.date);
-    }
+    if (member === 'ALL' || member === '아빠' || (d.members || []).includes(member)) set.add(d.date);
   });
   Object.entries(dObj.schedules || {}).forEach(([dt, info]) => {
     if (!info || info.status !== 'done') return;
     const kids = info.kids || [];
-    if (member === 'ALL' || member === '아빠' || kids.includes(member)) {
-      set.add(dt);
-    }
+    if (member === 'ALL' || member === '아빠' || kids.includes(member)) set.add(dt);
   });
   return set;
+}
+
+function getMemberActivityStats(dObj, member = '아빠') {
+  const allDiaries = dObj.diaries || [];
+  const memberDiaries = member === '아빠' ? allDiaries : allDiaries.filter(d => (d.members || []).includes(member));
+  const visitDatesSet = getCompletedVisitDatesForMember(dObj, member);
+
+  const actHours = { ski: 0, ocean: 0, snowy: 0, cable: 0 };
+  const actCounts = { ski: 0, ocean: 0, snowy: 0, cable: 0 };
+  let comboDays = 0;
+
+  const diaryDateSet = new Set();
+  memberDiaries.forEach(d => {
+    if (d.date) diaryDateSet.add(d.date);
+    const acts = (Array.isArray(d.activities) && d.activities.length > 0) ? d.activities : ['ski'];
+    if (acts.length >= 2) comboDays += 1;
+    const totalH = Number(d.hours) || 4;
+    const split = d.activityHours || {};
+    acts.forEach(aId => {
+      if (actCounts[aId] !== undefined) actCounts[aId] += 1;
+      const hVal = split[aId] !== undefined ? Number(split[aId]) : Math.round((totalH / acts.length) * 10) / 10;
+      if (actHours[aId] !== undefined) actHours[aId] = Math.round((actHours[aId] + hVal) * 10) / 10;
+    });
+  });
+
+  Object.entries(dObj.schedules || {}).forEach(([dt, info]) => {
+    if (!info || info.status !== 'done' || diaryDateSet.has(dt)) return;
+    const kids = info.kids || [];
+    if (!(member === 'ALL' || member === '아빠' || kids.includes(member))) return;
+    const acts = (Array.isArray(info.activities) && info.activities.length > 0) ? info.activities : ['ski'];
+    if (acts.length >= 2) comboDays += 1;
+    const defaultH = 4;
+    acts.forEach(aId => {
+      if (actCounts[aId] !== undefined) actCounts[aId] += 1;
+      if (actHours[aId] !== undefined) actHours[aId] = Math.round((actHours[aId] + Math.round((defaultH / acts.length) * 10) / 10) * 10) / 10;
+    });
+  });
+
+  const totalHours = Math.round((actHours.ski + actHours.ocean + actHours.snowy + actHours.cable) * 10) / 10;
+  return { visits: visitDatesSet.size, totalHours, actHours, actCounts, comboDays, memberDiaries };
 }
 
 const RESORT_PRESETS = {
   vivaldi: {
     id: 'vivaldi', shortName: '비발디', fullName: '홍천 비발디파크',
     lat: 37.6481, lng: 127.6819, roundTripKm: 220, roundTripTollFull: 9600,
-    hoursTicker: '⛷️ [비발디파크 스키장] 11/27(금) 개장 ~ 27.03.01(월) 폐장 · 주간 09:00~17:30 · 정설 17:30~19:00 · 야간 19:00~23:00',
-    slopes: [
-      '발라드(초급)', '블루스(초중급)', '재즈(중급)', '힙합(중급)',
-      '테크노(상급)', '펑키(상급)', '클래식(상급)', '레게(상급)', '락(최상급)', '스노위랜드'
-    ],
+    hoursTicker: '⛷️ [비발디파크] 11/27(금) 개장 ~ 27.03.01(월) 폐장 · 스키 주간 09:00~17:30 / 야간 19:00~23:00 · 오션월드 윈터 10:30~20:00',
+    slopes: ['발라드(초급)', '블루스(초중급)', '재즈(중급)', '힙합(중급)', '테크노(상급)', '펑키(상급)', '클래식(상급)', '레게(상급)', '락(최상급)'],
     slopeStatusItems: [
       { name: '발라드', level: '초급', colorCls: 'bg-emerald-500/20 border-emerald-500', badgeCls: 'bg-emerald-500 text-slate-950' },
       { name: '블루스', level: '초중급', colorCls: 'bg-sky-500/20 border-sky-500', badgeCls: 'bg-sky-400 text-slate-950' },
@@ -315,86 +269,19 @@ const RESORT_PRESETS = {
       { key: 'medical', label: '⑬의무실', lat: 37.6484, lng: 127.6812, desc: '스키장 베이스 응급 의무실' },
       { key: 'ballad', label: '발라드(초급)', lat: 37.6462, lng: 127.6828, desc: '주력 초급 슬로프 · 4인 리프트' },
       { key: 'jazz', label: '재즈(중급)', lat: 37.6445, lng: 127.6845, desc: '중급 코스 · 온라인캠 구역' },
-      { key: 'summit', label: '⑩정상휴게소', lat: 37.6388, lng: 127.6860, desc: '곤돌라 정상(가족 도보 탑승 가능) · 정상휴게소' },
-      { key: 'snowy', label: '⑨스노위랜드', lat: 37.6450, lng: 127.6802, desc: '곤돌라 탑승 · 눈썰매 테마파크(월~목·일 18시/금·토 20시)' },
+      { key: 'summit', label: '⑩정상휴게소', lat: 37.6388, lng: 127.6860, desc: '곤돌라 정상 · 정상휴게소' },
+      { key: 'snowy', label: '⑨스노위랜드', lat: 37.6450, lng: 127.6802, desc: '곤돌라 탑승 · 눈썰매 테마파크' },
       { key: 'ocean', label: '⑧오션월드', lat: 37.6504, lng: 127.6841, desc: '오션월드 게이트 (12/5~3/1 윈터 10:30~20:00)' },
       { key: 'sikgaek', label: '⑤식객·한우관', lat: 37.6495, lng: 127.6824, desc: '숯불구이전문점 식객 · 명품한우관' }
     ]
   },
-  gonjiam: {
-    id: 'gonjiam', shortName: '곤지암', fullName: '광주 곤지암리조트',
-    lat: 37.3368, lng: 127.2951, roundTripKm: 76, roundTripTollFull: 4200,
-    hoursTicker: '⛷️ [곤지암리조트 스키장] 주간 09:00~17:00 · 정설시간 17:00~19:00 · 야간 19:00~02:00 (금·토 04:00)',
-    slopes: ['휘센(초급)', '제타1(초중급)', '윈디(중급)', '씽크(상급)'],
-    slopeStatusItems: [
-      { name: '휘센', level: '초급', colorCls: 'bg-emerald-500/20 border-emerald-500', badgeCls: 'bg-emerald-500 text-slate-950' },
-      { name: '제타1', level: '초중급', colorCls: 'bg-sky-500/20 border-sky-500', badgeCls: 'bg-sky-400 text-slate-950' },
-      { name: '윈디', level: '중급', colorCls: 'bg-indigo-500/20 border-indigo-500', badgeCls: 'bg-indigo-500 text-white' },
-      { name: '씽크', level: '상급', colorCls: 'bg-amber-500/20 border-amber-500', badgeCls: 'bg-amber-400 text-slate-950' }
-    ],
-    slopeDetails: [{ lv: '초급', cls: 'bg-emerald-500/20 text-emerald-500', name: '휘센 (초급)', desc: '완만하고 넓은 입문자 전용 슬로프' }],
-    pois: [{ key: 'main', label: '스키하우스', lat: 37.3368, lng: 127.2951, desc: '메인 매표소 · 장비보관소' }]
-  },
-  jisan: {
-    id: 'jisan', shortName: '지산', fullName: '이천 지산포레스트',
-    lat: 37.2173, lng: 127.3446, roundTripKm: 64, roundTripTollFull: 3600,
-    hoursTicker: '⛷️ [지산포레스트 스키장] 주간 09:00~17:00 · 정설시간 17:00~18:30 · 야간/심야 18:30~04:00',
-    slopes: ['레몬(초급)', '오렌지(초중급)', '뉴오렌지(중급)', '실버(상급)'],
-    slopeStatusItems: [
-      { name: '레몬', level: '초급', colorCls: 'bg-emerald-500/20 border-emerald-500', badgeCls: 'bg-emerald-500 text-slate-950' },
-      { name: '오렌지', level: '초중급', colorCls: 'bg-sky-500/20 border-sky-500', badgeCls: 'bg-sky-400 text-slate-950' },
-      { name: '뉴오렌지', level: '중급', colorCls: 'bg-indigo-500/20 border-indigo-500', badgeCls: 'bg-indigo-500 text-white' },
-      { name: '실버', level: '상급', colorCls: 'bg-amber-500/20 border-amber-500', badgeCls: 'bg-amber-400 text-slate-950' }
-    ],
-    slopeDetails: [{ lv: '초급', cls: 'bg-emerald-500/20 text-emerald-500', name: '레몬 (1번 초급)', desc: '무빙워크 및 초보자 안전 연습 구간' }],
-    pois: [{ key: 'main', label: '메인콘도', lat: 37.2173, lng: 127.3446, desc: '매표소 및 식당가' }]
-  },
-  wellihilli: {
-    id: 'wellihilli', shortName: '웰리힐리', fullName: '횡성 웰리힐리파크',
-    lat: 37.4859, lng: 128.2481, roundTripKm: 250, roundTripTollFull: 12400,
-    hoursTicker: '⛷️ [웰리힐리파크 스키장] 주간 09:00~16:30 · 정설시간 16:30~18:30 · 야간/심야 18:30~02:00',
-    slopes: ['A1(초급)', 'B1(초중급)', 'C1(중급)', 'E1(상급)'],
-    slopeStatusItems: [
-      { name: 'A1', level: '초급', colorCls: 'bg-emerald-500/20 border-emerald-500', badgeCls: 'bg-emerald-500 text-slate-950' },
-      { name: 'B1', level: '초중급', colorCls: 'bg-sky-500/20 border-sky-500', badgeCls: 'bg-sky-400 text-slate-950' },
-      { name: 'C1', level: '중급', colorCls: 'bg-indigo-500/20 border-indigo-500', badgeCls: 'bg-indigo-500 text-white' },
-      { name: 'E1', level: '상급', colorCls: 'bg-amber-500/20 border-amber-500', badgeCls: 'bg-amber-400 text-slate-950' }
-    ],
-    slopeDetails: [{ lv: '초급', cls: 'bg-emerald-500/20 text-emerald-500', name: 'A1 · A2 (초급)', desc: '가족 입문용 광폭 슬로프' }],
-    pois: [{ key: 'main', label: '스키하우스', lat: 37.4859, lng: 128.2481, desc: '메인 슬로프 베이스' }]
-  },
-  yongpyong: {
-    id: 'yongpyong', shortName: '용평', fullName: '평창 용평리조트',
-    lat: 37.6436, lng: 128.6806, roundTripKm: 370, roundTripTollFull: 19600,
-    hoursTicker: '⛷️ [용평리조트 스키장] 주간 09:00~17:00 · 정설시간 17:00~19:00 · 야간/심야 19:00~02:30',
-    slopes: ['옐로우(초급)', '핑크(초중급)', '레드파라다이스(중급)', '골드(상급)'],
-    slopeStatusItems: [
-      { name: '옐로우', level: '초급', colorCls: 'bg-emerald-500/20 border-emerald-500', badgeCls: 'bg-emerald-500 text-slate-950' },
-      { name: '핑크', level: '초중급', colorCls: 'bg-sky-500/20 border-sky-500', badgeCls: 'bg-sky-400 text-slate-950' },
-      { name: '레드', level: '중급', colorCls: 'bg-indigo-500/20 border-indigo-500', badgeCls: 'bg-indigo-500 text-white' },
-      { name: '골드', level: '상급', colorCls: 'bg-amber-500/20 border-amber-500', badgeCls: 'bg-amber-400 text-slate-950' }
-    ],
-    slopeDetails: [{ lv: '초급', cls: 'bg-emerald-500/20 text-emerald-500', name: '옐로우 (초급)', desc: '초보자 전용 완만 코스' }],
-    pois: [{ key: 'main', label: '드래곤프라자', lat: 37.6436, lng: 128.6806, desc: '메인 매표소 및 식당가' }]
-  },
-  high1: {
-    id: 'high1', shortName: '하이원', fullName: '정선 하이원리조트',
-    lat: 37.2067, lng: 128.8385, roundTripKm: 430, roundTripTollFull: 23400,
-    hoursTicker: '⛷️ [하이원리조트 스키장] 주간 09:00~16:00 · 정설시간 16:00~18:00 · 야간 18:00~22:00',
-    slopes: ['제우스2(초급)', '아테나2(초중급)', '헤라2(중급)', '빅토리아(상급)'],
-    slopeStatusItems: [
-      { name: '제우스2', level: '초급', colorCls: 'bg-emerald-500/20 border-emerald-500', badgeCls: 'bg-emerald-500 text-slate-950' },
-      { name: '아테나2', level: '초중급', colorCls: 'bg-sky-500/20 border-sky-500', badgeCls: 'bg-sky-400 text-slate-950' },
-      { name: '헤라2', level: '중급', colorCls: 'bg-indigo-500/20 border-indigo-500', badgeCls: 'bg-indigo-500 text-white' },
-      { name: '빅토리아', level: '상급', colorCls: 'bg-amber-500/20 border-amber-500', badgeCls: 'bg-amber-400 text-slate-950' }
-    ],
-    slopeDetails: [{ lv: '초급', cls: 'bg-emerald-500/20 text-emerald-500', name: '제우스 2 (초급 4.2km)', desc: '정상에서 내려오는 국내 최장 초급 코스' }],
-    pois: [{ key: 'main', label: '밸리허브', lat: 37.2067, lng: 128.8385, desc: '곤돌라 및 리프트 중심 거점' }]
-  }
+  gonjiam: { id: 'gonjiam', shortName: '곤지암', fullName: '광주 곤지암리조트', lat: 37.3368, lng: 127.2951, roundTripKm: 76, roundTripTollFull: 4200, hoursTicker: '⛷️ [곤지암리조트] 주간 09:00~17:00 · 정설 17:00~19:00 · 야간 19:00~02:00', slopes: ['휘센(초급)', '제타1(초중급)', '윈디(중급)', '씽크(상급)'], slopeStatusItems: [{ name: '휘센', level: '초급', colorCls: 'bg-emerald-500/20 border-emerald-500', badgeCls: 'bg-emerald-500 text-slate-950' }], slopeDetails: [{ lv: '초급', cls: 'bg-emerald-500/20 text-emerald-500', name: '휘센 (초급)', desc: '완만한 입문자 전용 슬로프' }], pois: [{ key: 'main', label: '스키하우스', lat: 37.3368, lng: 127.2951, desc: '메인 매표소' }] },
+  jisan: { id: 'jisan', shortName: '지산', fullName: '이천 지산포레스트', lat: 37.2173, lng: 127.3446, roundTripKm: 64, roundTripTollFull: 3600, hoursTicker: '⛷️ [지산포레스트] 주간 09:00~17:00 · 정설 17:00~18:30 · 야간 18:30~04:00', slopes: ['레몬(초급)', '오렌지(초중급)', '뉴오렌지(중급)', '실버(상급)'], slopeStatusItems: [{ name: '레몬', level: '초급', colorCls: 'bg-emerald-500/20 border-emerald-500', badgeCls: 'bg-emerald-500 text-slate-950' }], slopeDetails: [{ lv: '초급', cls: 'bg-emerald-500/20 text-emerald-500', name: '레몬 (초급)', desc: '초보자 안전 연습 구간' }], pois: [{ key: 'main', label: '메인콘도', lat: 37.2173, lng: 127.3446, desc: '매표소 및 식당가' }] },
+  wellihilli: { id: 'wellihilli', shortName: '웰리힐리', fullName: '횡성 웰리힐리파크', lat: 37.4859, lng: 128.2481, roundTripKm: 250, roundTripTollFull: 12400, hoursTicker: '⛷️ [웰리힐리파크] 주간 09:00~16:30 · 정설 16:30~18:30 · 야간 18:30~02:00', slopes: ['A1(초급)', 'B1(초중급)', 'C1(중급)', 'E1(상급)'], slopeStatusItems: [{ name: 'A1', level: '초급', colorCls: 'bg-emerald-500/20 border-emerald-500', badgeCls: 'bg-emerald-500 text-slate-950' }], slopeDetails: [{ lv: '초급', cls: 'bg-emerald-500/20 text-emerald-500', name: 'A1 (초급)', desc: '가족 입문용 광폭 슬로프' }], pois: [{ key: 'main', label: '스키하우스', lat: 37.4859, lng: 128.2481, desc: '메인 슬로프 베이스' }] },
+  yongpyong: { id: 'yongpyong', shortName: '용평', fullName: '평창 용평리조트', lat: 37.6436, lng: 128.6806, roundTripKm: 370, roundTripTollFull: 19600, hoursTicker: '⛷️ [용평리조트] 주간 09:00~17:00 · 정설 17:00~19:00 · 야간 19:00~02:30', slopes: ['옐로우(초급)', '핑크(초중급)', '레드파라다이스(중급)', '골드(상급)'], slopeStatusItems: [{ name: '옐로우', level: '초급', colorCls: 'bg-emerald-500/20 border-emerald-500', badgeCls: 'bg-emerald-500 text-slate-950' }], slopeDetails: [{ lv: '초급', cls: 'bg-emerald-500/20 text-emerald-500', name: '옐로우 (초급)', desc: '초보자 전용 완만 코스' }], pois: [{ key: 'main', label: '드래곤프라자', lat: 37.6436, lng: 128.6806, desc: '메인 매표소' }] },
+  high1: { id: 'high1', shortName: '하이원', fullName: '정선 하이원리조트', lat: 37.2067, lng: 128.8385, roundTripKm: 430, roundTripTollFull: 23400, hoursTicker: '⛷️ [하이원리조트] 주간 09:00~16:00 · 정설 16:00~18:00 · 야간 18:00~22:00', slopes: ['제우스2(초급)', '아테나2(초중급)', '헤라2(중급)', '빅토리아(상급)'], slopeStatusItems: [{ name: '제우스2', level: '초급', colorCls: 'bg-emerald-500/20 border-emerald-500', badgeCls: 'bg-emerald-500 text-slate-950' }], slopeDetails: [{ lv: '초급', cls: 'bg-emerald-500/20 text-emerald-500', name: '제우스 2 (초급)', desc: '국내 최장 초급 코스' }], pois: [{ key: 'main', label: '밸리허브', lat: 37.2067, lng: 128.8385, desc: '메인 중심 거점' }] }
 };
-// =========================================================================
-// 5. B1 지하몰 디렉토리 & 가족 멤버 헬퍼
-// =========================================================================
+
 const B1_MALL_DIRECTORY = [
   { cat: '🍽️ 직영·한식 식음', items: [
     { name: '미채원 (한식·직영10%할인)', loc: 'B1 타워 A 방면 (#4)', ext: '7888' },
@@ -434,22 +321,12 @@ const KID_STYLE_POOL = [
   { activeCls: 'bg-pink-500 text-white border-pink-400', badgeCls: 'bg-pink-500 text-white' }
 ];
 
-function getKidIdsList() {
-  const keys = Object.keys(state.kidLevels || {});
-  return keys.length > 0 ? keys : ['첫째', '둘째', '셋째'];
-}
-
-function getAllMembersList() {
-  return ['아빠', ...getKidIdsList()];
-}
-
+function getKidIdsList() { const keys = Object.keys(state.kidLevels || {}); return keys.length > 0 ? keys : ['첫째', '둘째', '셋째']; }
+function getAllMembersList() { return ['아빠', ...getKidIdsList()]; }
 function getKidsMetaList() {
-  const kids = getKidIdsList();
-  return kids.map((id, idx) => {
-    const st = KID_STYLE_POOL[idx % KID_STYLE_POOL.length];
-    const prof = (state.profiles && state.profiles[id]) || {};
-    const shortChar = id.length > 1 ? id[id.length - 1] : id;
-    const label = prof.nickname ? `${id}(${prof.nickname})` : id;
+  return getKidIdsList().map((id, idx) => {
+    const st = KID_STYLE_POOL[idx % KID_STYLE_POOL.length], prof = (state.profiles && state.profiles[id]) || {};
+    const shortChar = id.length > 1 ? id[id.length - 1] : id, label = prof.nickname ? `${id}(${prof.nickname})` : id;
     return { id, short: shortChar, label, activeCls: st.activeCls, badgeCls: st.badgeCls };
   });
 }
@@ -467,44 +344,19 @@ const nowDateObj = new Date();
 const todayIsoGlobal = `${nowDateObj.getFullYear()}-${String(nowDateObj.getMonth() + 1).padStart(2, '0')}-${String(nowDateObj.getDate()).padStart(2, '0')}`;
 
 const INITIAL_STATE = {
-  gasUrl: DEFAULT_GAS_URL,
-  lastUpdatedTs: 0,
-  uiTheme: 'navy',
-  customWallpaper: '',
-  wallpaperBlur: 6,
-  wallpaperDim: 55,
-  clockStyle: 'digital',
-  expenseViewMode: 'ALL',
-  seasonLabel: '26/27 스키 시즌 정복',
-  openingDate: '2026-11-27',
-  closingDate: '2027-03-01',
-  resortId: 'vivaldi',
-  openSlopes: ['발라드', '재즈', '테크노'],
-  currentTab: 'home',
-  dayType: 'weekend',
-  departureTime: '06:30',
-  activeKids: ['첫째', '둘째', '셋째'],
-  kidLevels: { ...DEFAULT_KID_LEVELS },
-  calYear: nowDateObj.getFullYear(),
-  calMonth: nowDateObj.getMonth(),
-  selectedCalDate: todayIsoGlobal,
-  selectedBadgeMember: '아빠',
-  badgeCatFilter: 'ALL',
-  roundTripKm: 220,
-  vehicleInfo: {
-    carName: '가족용 SUV (예시)',
-    tireInfo: '사계절 올웨더 타이어 (예시)',
-    fuelEfficiency: 15.25,
-    fuelPricePerLiter: 1819
-  },
-  seasonBudget: 3000000,
-  preSeasonFixedSpend: 0,
-  schedules: {},
+  gasUrl: DEFAULT_GAS_URL, lastUpdatedTs: 0, uiTheme: 'navy', customWallpaper: '', wallpaperBlur: 6, wallpaperDim: 55,
+  clockStyle: 'digital', expenseViewMode: 'ALL', diaryFeedFilter: 'ALL', seasonLabel: '26/27 스키 시즌 정복',
+  openingDate: '2026-11-27', closingDate: '2027-03-01', resortId: 'vivaldi', openSlopes: ['발라드', '재즈', '테크노'],
+  currentTab: 'home', dayType: 'weekend', departureTime: '06:30', activeKids: ['첫째', '둘째', '셋째'],
+  kidLevels: { ...DEFAULT_KID_LEVELS }, calYear: nowDateObj.getFullYear(), calMonth: nowDateObj.getMonth(),
+  selectedCalDate: todayIsoGlobal, selectedBadgeMember: '아빠', badgeCatFilter: 'ALL', roundTripKm: 220,
+  vehicleInfo: { carName: '가족용 SUV', tireInfo: '미쉐린 CC3 올웨더 타이어', fuelEfficiency: 15.25, fuelPricePerLiter: 1819 },
+  seasonBudget: 3000000, preSeasonFixedSpend: 0, schedules: {},
   gearSpecs: [
-    { member: '아빠', badgeColor: 'bg-sky-500/20 text-sky-400 border-sky-500/30', ski: '올라운드 플레이트 세트 (예시)', boot: '스키 부츠 (예시)', wear: '방한 스키복 세트', etc: '방한장갑 · 양말 · 백팩' },
-    { member: '첫째', badgeColor: 'bg-indigo-500/20 text-indigo-400 border-indigo-500/30', ski: '주니어 스키 세트 (예시)', boot: '주니어 부츠 (예시)', wear: '주니어 스키복 · 헬멧', etc: '방한장갑 · 바라클라바' },
-    { member: '둘째', badgeColor: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30', ski: '주니어 스키 세트 (예시)', boot: '주니어 부츠 (예시)', wear: '주니어 스키복 · 헬멧', etc: '방한장갑 · 바라클라바' },
-    { member: '셋째', badgeColor: 'bg-pink-500/20 text-pink-400 border-pink-500/30', ski: '아동 스키 세트 (예시)', boot: '아동 부츠 (예시)', wear: '아동 스키복 · 헬멧', etc: '방한장갑 · 바라클라바' }
+    { member: '아빠', badgeColor: 'bg-sky-500/20 text-sky-400 border-sky-500/30', ski: '올라운드 플레이트 세트', boot: '스키 부츠', wear: '방한 스키복 세트', etc: '방한장갑 · 양말 · 백팩' },
+    { member: '첫째', badgeColor: 'bg-indigo-500/20 text-indigo-400 border-indigo-500/30', ski: '주니어 스키 세트', boot: '주니어 부츠', wear: '주니어 스키복 · 헬멧', etc: '방한장갑 · 바라클라바' },
+    { member: '둘째', badgeColor: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30', ski: '주니어 스키 세트', boot: '주니어 부츠', wear: '주니어 스키복 · 헬멧', etc: '방한장갑 · 바라클라바' },
+    { member: '셋째', badgeColor: 'bg-pink-500/20 text-pink-400 border-pink-500/30', ski: '아동 스키 세트', boot: '아동 부츠', wear: '아동 스키복 · 헬멧', etc: '방한장갑 · 바라클라바' }
   ],
   benefitList: [
     { id: 'drink_flower', tag: '아빠 본인 · 블랙반 2F 플라워플로우', title: '무료 음료 (아메리카노 / 핫초코)', hours: '09:00~21:00', total: 3, used: 0, unit: '잔', icon: 'coffee', theme: 'amber', locked: true },
@@ -513,8 +365,7 @@ const INITIAL_STATE = {
     { id: 'paper_coupons', tag: '실물 지참 필수 (캡처 불가) · 1매 4인', title: '지류 할인쿠폰 (리프트·워터파크 45% / 객실)', hours: '매표소 08:30~22:30', total: 6, used: 0, unit: '매', icon: 'ticket', theme: 'rose', locked: true }
   ],
   unlimitedBenefits: { oceanworld: { used: 0 }, cablecar: { used: 0 } },
-  expenses: [],
-  diaries: [],
+  expenses: [], diaries: [],
   charBadgeCounts: { '아빠': {}, '첫째': {}, '둘째': {}, '셋째': {} },
   manualSlopeBadgeCounts: { '아빠': {}, '첫째': {}, '둘째': {}, '셋째': {} },
   homeNotices: [
@@ -526,148 +377,71 @@ const INITIAL_STATE = {
     { id: 'm2', text: '지류 할인쿠폰 6매는 분실/훼손 시 재발급 불가, 사진 캡처 사용 불가', done: false }
   ],
   profiles: {
-    '아빠': { nickname: '캡틴 아빠', experience: '가족 스키 총괄', passType: '비발디 프리미엄+전일권', passCardPhoto: '', veinRegistered: false, avatarPhoto: '', albumPhotos: [] },
-    '첫째': { nickname: '첫째', experience: '초중급 슈템/패럴렐', passType: '자녀 프리미엄 전일권', passCardPhoto: '', veinRegistered: false, avatarPhoto: '', albumPhotos: [] },
-    '둘째': { nickname: '둘째', experience: '초급 S자 턴 마스터', passType: '자녀 프리미엄 전일권', passCardPhoto: '', veinRegistered: false, avatarPhoto: '', albumPhotos: [] },
-    '셋째': { nickname: '셋째', experience: '스키 입문', passType: '자녀 프리미엄 전일권', passCardPhoto: '', veinRegistered: false, avatarPhoto: '', albumPhotos: [] }
+    '아빠': { nickname: '캡틴 아빠', experience: '가족 출격 총괄', passType: '비발디 프리미엄+전일권', passCardPhoto: '', passCardBackPhoto: '', veinRegistered: false, avatarPhoto: '', albumPhotos: [] },
+    '첫째': { nickname: '첫째', experience: '초중급 슈템/패럴렐', passType: '자녀 프리미엄 전일권', passCardPhoto: '', passCardBackPhoto: '', veinRegistered: false, avatarPhoto: '', albumPhotos: [] },
+    '둘째': { nickname: '둘째', experience: '초급 S자 턴 마스터', passType: '자녀 프리미엄 전일권', passCardPhoto: '', passCardBackPhoto: '', veinRegistered: false, avatarPhoto: '', albumPhotos: [] },
+    '셋째': { nickname: '셋째', experience: '스키 입문', passType: '자녀 프리미엄 전일권', passCardPhoto: '', passCardBackPhoto: '', veinRegistered: false, avatarPhoto: '', albumPhotos: [] }
   },
-  archivedSeasons: [],
-  weatherCache: null
+  archivedSeasons: [], weatherCache: null
 };
 
 let state = JSON.parse(JSON.stringify(INITIAL_STATE));
-let viewingArchiveIndex = null;
-let pendingDiaryPhotos = [];
-let editingDiaryId = null;
-let currentEditingProfileId = '아빠';
+let viewingArchiveIndex = null, pendingDiaryPhotos = [], editingDiaryId = null, currentEditingProfileId = '아빠';
 
 function loadLocalCachedState() {
-  const raw = safeStorage.get(STORAGE_KEY)
-    || safeStorage.get('VIVALDI_2627_FAMILY_SKI_APP_V65')
-    || safeStorage.get('VIVALDI_2627_FAMILY_SKI_APP_V64');
+  const raw = safeStorage.get(STORAGE_KEY) || safeStorage.get('VIVALDI_2627_FAMILY_SKI_APP_V66');
   if (!raw) return JSON.parse(JSON.stringify(INITIAL_STATE));
-  try {
-    return mergeRemoteOrCachedState(JSON.parse(raw));
-  } catch (e) {
-    return JSON.parse(JSON.stringify(INITIAL_STATE));
-  }
+  try { return mergeRemoteOrCachedState(JSON.parse(raw)); } catch (e) { return JSON.parse(JSON.stringify(INITIAL_STATE)); }
 }
 
 function mergeRemoteOrCachedState(p) {
-  const kidKeys = (p.kidLevels && Object.keys(p.kidLevels).length > 0)
-    ? Object.keys(p.kidLevels)
-    : ['첫째', '둘째', '셋째'];
+  const kidKeys = (p.kidLevels && Object.keys(p.kidLevels).length > 0) ? Object.keys(p.kidLevels) : ['첫째', '둘째', '셋째'];
   const allKeys = ['아빠', ...kidKeys];
-
-  const migratedCounts = {};
-  const migratedSlopeCounts = {};
+  const migratedCounts = {}, migratedSlopeCounts = {}, mergedProfiles = {};
   allKeys.forEach(k => {
     migratedCounts[k] = (p.charBadgeCounts && p.charBadgeCounts[k]) ? { ...p.charBadgeCounts[k] } : {};
     migratedSlopeCounts[k] = (p.manualSlopeBadgeCounts && p.manualSlopeBadgeCounts[k]) ? { ...p.manualSlopeBadgeCounts[k] } : {};
+    mergedProfiles[k] = { nickname: '', experience: '', passType: '', passCardPhoto: '', passCardBackPhoto: '', veinRegistered: false, avatarPhoto: '', albumPhotos: [], ...(p.profiles?.[k] || {}) };
   });
-
-  const notices = Array.isArray(p.homeNotices) && p.homeNotices.length
-    ? p.homeNotices.map((n, i) => ({ pinned: i === 0, ...n }))
-    : JSON.parse(JSON.stringify(INITIAL_STATE.homeNotices));
-
-  const mergedProfiles = {};
-  allKeys.forEach(m => {
-    mergedProfiles[m] = {
-      nickname: '', experience: '', passType: '', passCardPhoto: '', veinRegistered: false, avatarPhoto: '', albumPhotos: [],
-      ...(p.profiles?.[m] || {})
-    };
-  });
-
-  const defaultHoursMap = {
-    drink_flower: '09:00~21:00',
-    drink_main: '08:30~23:00',
-    snowyland: '월~목·일 09~18시 / 금·토 09~20시',
-    paper_coupons: '매표소 08:30~22:30'
-  };
-  const mergedBenefits = (Array.isArray(p.benefitList) && p.benefitList.length ? p.benefitList : INITIAL_STATE.benefitList).map(b => ({
-    ...b,
-    hours: b.hours || defaultHoursMap[b.id] || '운영시간 내'
-  }));
-
-  const selectedMemberValid = allKeys.includes(p.selectedBadgeMember)
-    ? p.selectedBadgeMember
-    : (allKeys.includes(p.selectedKid) ? p.selectedKid : '아빠');
-
+  const notices = Array.isArray(p.homeNotices) && p.homeNotices.length ? p.homeNotices.map((n, i) => ({ pinned: i === 0, ...n })) : JSON.parse(JSON.stringify(INITIAL_STATE.homeNotices));
+  const defaultHoursMap = { drink_flower: '09:00~21:00', drink_main: '08:30~23:00', snowyland: '월~목·일 09~18시 / 금·토 09~20시', paper_coupons: '매표소 08:30~22:30' };
+  const mergedBenefits = (Array.isArray(p.benefitList) && p.benefitList.length ? p.benefitList : INITIAL_STATE.benefitList).map(b => ({ ...b, hours: b.hours || defaultHoursMap[b.id] || '운영시간 내' }));
+  const selectedMemberValid = allKeys.includes(p.selectedBadgeMember) ? p.selectedBadgeMember : (allKeys.includes(p.selectedKid) ? p.selectedKid : '아빠');
   const mergedVehicle = { ...INITIAL_STATE.vehicleInfo, ...(p.vehicleInfo || {}) };
-  if (!p.vehicleInfo || p.vehicleInfo.fuelPricePerLiter === 1650) {
-    mergedVehicle.fuelPricePerLiter = 1819;
-    mergedVehicle.fuelEfficiency = 15.25;
-  }
 
   return {
-    ...JSON.parse(JSON.stringify(INITIAL_STATE)),
-    ...p,
-    gasUrl: p.gasUrl || DEFAULT_GAS_URL,
-    closingDate: p.closingDate || '2027-03-01',
-    customWallpaper: p.customWallpaper || '',
-    wallpaperBlur: p.wallpaperBlur !== undefined ? Number(p.wallpaperBlur) : 6,
-    wallpaperDim: p.wallpaperDim !== undefined ? Number(p.wallpaperDim) : 55,
-    clockStyle: p.clockStyle || 'digital',
-    expenseViewMode: p.expenseViewMode || 'ALL',
+    ...JSON.parse(JSON.stringify(INITIAL_STATE)), ...p,
+    gasUrl: p.gasUrl || DEFAULT_GAS_URL, closingDate: p.closingDate || '2027-03-01',
+    customWallpaper: p.customWallpaper || '', wallpaperBlur: p.wallpaperBlur !== undefined ? Number(p.wallpaperBlur) : 6,
+    wallpaperDim: p.wallpaperDim !== undefined ? Number(p.wallpaperDim) : 55, clockStyle: p.clockStyle || 'digital',
+    expenseViewMode: p.expenseViewMode || 'ALL', diaryFeedFilter: p.diaryFeedFilter || 'ALL',
     openSlopes: Array.isArray(p.openSlopes) ? p.openSlopes : ['발라드', '재즈', '테크노'],
-    currentTab: 'home',
-    selectedBadgeMember: selectedMemberValid,
+    currentTab: 'home', selectedBadgeMember: selectedMemberValid,
     kidLevels: p.kidLevels && Object.keys(p.kidLevels).length > 0 ? p.kidLevels : { ...DEFAULT_KID_LEVELS },
-    charBadgeCounts: migratedCounts,
-    manualSlopeBadgeCounts: migratedSlopeCounts,
-    homeNotices: notices,
-    vehicleInfo: mergedVehicle,
-    profiles: mergedProfiles,
+    charBadgeCounts: migratedCounts, manualSlopeBadgeCounts: migratedSlopeCounts, homeNotices: notices,
+    vehicleInfo: mergedVehicle, profiles: mergedProfiles,
     nextSeasonMemos: Array.isArray(p.nextSeasonMemos) ? p.nextSeasonMemos : JSON.parse(JSON.stringify(INITIAL_STATE.nextSeasonMemos)),
-    benefitList: mergedBenefits,
-    unlimitedBenefits: { ...INITIAL_STATE.unlimitedBenefits, ...(p.unlimitedBenefits || {}) }
+    benefitList: mergedBenefits, unlimitedBenefits: { ...INITIAL_STATE.unlimitedBenefits, ...(p.unlimitedBenefits || {}) }
   };
 }
 
-// =========================================================================
-// 6. 서버 인증 (STATUS / CREATE_PASSWORD / LOGIN / CHANGE_PASSWORD / LOGOUT)
-// =========================================================================
 async function postToGasApi(bodyObj) {
   const url = (state && state.gasUrl) ? state.gasUrl : DEFAULT_GAS_URL;
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify(bodyObj)
-  });
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(bodyObj) });
   return await res.json();
 }
 
 function showAuthError(msg, remainSeconds = 0) {
   const errBox = document.getElementById('authErrorBox');
-  errBox.classList.remove('hidden');
-  clearInterval(lockCountdownTimer);
-
+  errBox.classList.remove('hidden'); clearInterval(lockCountdownTimer);
   if (remainSeconds > 0) {
     let sec = remainSeconds;
-    const updateTimerText = () => {
-      const m = Math.floor(sec / 60);
-      const s = sec % 60;
-      errBox.textContent = `⛔ 비밀번호 5회 오류로 잠겼습니다. ${m}분 ${s}초 후에 다시 시도해 주세요.`;
-    };
+    const updateTimerText = () => { errBox.textContent = `⛔ 비밀번호 5회 오류로 잠겼습니다. ${Math.floor(sec / 60)}분 ${sec % 60}초 후에 다시 시도해 주세요.`; };
     updateTimerText();
-    lockCountdownTimer = setInterval(() => {
-      sec--;
-      if (sec <= 0) {
-        clearInterval(lockCountdownTimer);
-        errBox.classList.add('hidden');
-      } else {
-        updateTimerText();
-      }
-    }, 1000);
-  } else {
-    errBox.textContent = msg;
-  }
+    lockCountdownTimer = setInterval(() => { sec--; if (sec <= 0) { clearInterval(lockCountdownTimer); errBox.classList.add('hidden'); } else updateTimerText(); }, 1000);
+  } else errBox.textContent = msg;
 }
-
-function hideAuthError() {
-  clearInterval(lockCountdownTimer);
-  document.getElementById('authErrorBox').classList.add('hidden');
-}
+function hideAuthError() { clearInterval(lockCountdownTimer); document.getElementById('authErrorBox').classList.add('hidden'); }
 
 function showLockScreen(mode, remainSeconds = 0) {
   isAppUnlocked = false;
@@ -677,7 +451,6 @@ function showLockScreen(mode, remainSeconds = 0) {
   document.getElementById('authCreateForm').classList.add('hidden');
   document.getElementById('authLoginForm').classList.add('hidden');
   document.getElementById('authOfflineFallbackBox').classList.add('hidden');
-
   if (mode === 'create') {
     document.getElementById('authTitleText').textContent = '가족 공용 비밀번호 만들기';
     document.getElementById('authSubtitleText').textContent = '최초 1회 가족 공용 비밀번호(6자 이상)를 설정하면 외부 접근으로부터 기록이 안전하게 보호됩니다.';
@@ -689,7 +462,7 @@ function showLockScreen(mode, remainSeconds = 0) {
     if (remainSeconds > 0) showAuthError('', remainSeconds);
   } else if (mode === 'offline') {
     document.getElementById('authTitleText').textContent = '서버 연결 확인 불가';
-    document.getElementById('authSubtitleText').textContent = '인터넷 연결이 불안정합니다. 네트워크를 확인하거나 기존 로그인 기기 기록만 열람할 수 있습니다.';
+    document.getElementById('authSubtitleText').textContent = '인터넷 연결이 불안정합니다. 기존 로그인 기기 기록만 열람할 수 있습니다.';
     document.getElementById('authLoginForm').classList.remove('hidden');
     document.getElementById('authOfflineFallbackBox').classList.remove('hidden');
   }
@@ -697,26 +470,18 @@ function showLockScreen(mode, remainSeconds = 0) {
 }
 
 async function unlockAndBootApp(useRemoteFetch = true) {
-  isAppUnlocked = true;
-  state = loadLocalCachedState();
+  isAppUnlocked = true; state = loadLocalCachedState();
   document.getElementById('authLockOverlay').classList.add('hidden');
   document.getElementById('appMainWrapper').classList.remove('hidden');
-  initRenderAll();
-  fetchSkiWeather(false);
-  if (useRemoteFetch) {
-    await pullFromGasCloud(false);
-  }
+  initRenderAll(); fetchSkiWeather(false);
+  if (useRemoteFetch) await pullFromGasCloud(false);
 }
 
 function enterOfflineLocalMode() {
   hideAuthError();
-  if (!getStoredSessionToken()) {
-    showAuthError('오프라인 열람은 \'이 기기 기억하기\'로 로그인한 적이 있는 기기에서만 가능합니다.');
-    return;
-  }
+  if (!getStoredSessionToken()) return showAuthError("오프라인 열람은 '이 기기 기억하기'로 로그인한 적이 있는 기기에서만 가능합니다.");
   unlockAndBootApp(false);
-  const syncText = document.getElementById('syncText');
-  if (syncText) syncText.textContent = '오프라인';
+  const syncText = document.getElementById('syncText'); if (syncText) syncText.textContent = '오프라인';
   showToast('오프라인 로컬 모드로 열렸습니다.');
 }
 
@@ -724,21 +489,12 @@ async function initAuthGate() {
   const existingToken = getStoredSessionToken();
   try {
     const statusRes = await postToGasApi({ action: 'STATUS' });
-    if (!statusRes || statusRes.ok === false) {
-      showLockScreen('offline');
-      return;
-    }
-
-    if (!statusRes.hasPassword) {
-      showLockScreen('create');
-      return;
-    }
-
+    if (!statusRes || statusRes.ok === false) return showLockScreen('offline');
+    if (!statusRes.hasPassword) return showLockScreen('create');
     if (existingToken) {
       const checkRes = await postToGasApi({ action: 'GET_STATE', token: existingToken });
       if (checkRes && checkRes.ok) {
-        const localCached = loadLocalCachedState();
-        state = localCached;
+        const localCached = loadLocalCachedState(); state = localCached;
         if (checkRes.payload) {
           const keepWp = localCached.customWallpaper;
           state = mergeRemoteOrCachedState(checkRes.payload);
@@ -748,148 +504,70 @@ async function initAuthGate() {
         isAppUnlocked = true;
         document.getElementById('authLockOverlay').classList.add('hidden');
         document.getElementById('appMainWrapper').classList.remove('hidden');
-        initRenderAll();
-        fetchSkiWeather(false);
+        initRenderAll(); fetchSkiWeather(false);
         return;
-      } else {
-        clearStoredSessionToken();
-      }
+      } else clearStoredSessionToken();
     }
-
     showLockScreen('login', statusRes.locked ? statusRes.remainSeconds : 0);
-  } catch (e) {
-    showLockScreen('offline');
-  }
+  } catch (e) { showLockScreen('offline'); }
 }
 
 async function submitCreatePassword(e) {
-  e.preventDefault();
-  hideAuthError();
-  const pw1 = document.getElementById('createPwInput1').value.trim();
-  const pw2 = document.getElementById('createPwInput2').value.trim();
+  e.preventDefault(); hideAuthError();
+  const pw1 = document.getElementById('createPwInput1').value.trim(), pw2 = document.getElementById('createPwInput2').value.trim();
   const remember = document.getElementById('rememberDeviceCreate').checked;
-
   if (pw1.length < 6) return showAuthError('비밀번호는 6자 이상으로 입력해 주세요.');
   if (pw1 !== pw2) return showAuthError('두 번 입력한 비밀번호가 서로 일치하지 않습니다.');
-
-  const btn = document.getElementById('createPwSubmitBtn');
-  btn.disabled = true;
-  btn.textContent = '비밀번호 생성 중...';
-
+  const btn = document.getElementById('createPwSubmitBtn'); btn.disabled = true; btn.textContent = '비밀번호 생성 중...';
   try {
     const res = await postToGasApi({ action: 'CREATE_PASSWORD', password: pw1 });
-    document.getElementById('createPwInput1').value = '';
-    document.getElementById('createPwInput2').value = '';
-    if (!res || !res.ok) {
-      showAuthError(res?.error || '비밀번호 생성에 실패했습니다.');
-    } else {
-      saveStoredSessionToken(res.token, res.expiresAt, remember);
-      await unlockAndBootApp(true);
-      showToast('🔐 가족 공용 비밀번호가 설정되었습니다!');
-    }
-  } catch (err) {
-    showAuthError('서버 통신 오류가 발생했습니다. 네트워크를 확인해 주세요.');
-  } finally {
-    btn.disabled = false;
-    btn.textContent = '가족 비밀번호 만들기 및 입장';
-  }
+    document.getElementById('createPwInput1').value = ''; document.getElementById('createPwInput2').value = '';
+    if (!res || !res.ok) showAuthError(res?.error || '비밀번호 생성에 실패했습니다.');
+    else { saveStoredSessionToken(res.token, res.expiresAt, remember); await unlockAndBootApp(true); showToast('🔐 가족 공용 비밀번호가 설정되었습니다!'); }
+  } catch (err) { showAuthError('서버 통신 오류가 발생했습니다.'); } finally { btn.disabled = false; btn.textContent = '가족 비밀번호 만들기 및 입장'; }
 }
 
 async function submitLoginPassword(e) {
-  e.preventDefault();
-  hideAuthError();
-  const pw = document.getElementById('loginPwInput').value.trim();
-  const remember = document.getElementById('rememberDeviceLogin').checked;
+  e.preventDefault(); hideAuthError();
+  const pw = document.getElementById('loginPwInput').value.trim(), remember = document.getElementById('rememberDeviceLogin').checked;
   if (!pw) return;
-
-  const btn = document.getElementById('loginPwSubmitBtn');
-  btn.disabled = true;
-  btn.textContent = '확인 중...';
-
+  const btn = document.getElementById('loginPwSubmitBtn'); btn.disabled = true; btn.textContent = '확인 중...';
   try {
     const res = await postToGasApi({ action: 'LOGIN', password: pw });
     document.getElementById('loginPwInput').value = '';
-    if (!res || !res.ok) {
-      showAuthError(res?.error || '비밀번호가 일치하지 않습니다.', res?.locked ? res.remainSeconds : 0);
-    } else {
-      saveStoredSessionToken(res.token, res.expiresAt, remember);
-      await unlockAndBootApp(true);
-      showToast('🔓 잠금이 해제되었습니다.');
-    }
-  } catch (err) {
-    showAuthError('서버와 연결할 수 없습니다. 인터넷 상태를 확인해 주세요.');
-  } finally {
-    btn.disabled = false;
-    btn.textContent = '잠금 해제';
-  }
+    if (!res || !res.ok) showAuthError(res?.error || '비밀번호가 일치하지 않습니다.', res?.locked ? res.remainSeconds : 0);
+    else { saveStoredSessionToken(res.token, res.expiresAt, remember); await unlockAndBootApp(true); showToast('🔓 잠금이 해제되었습니다.'); }
+  } catch (err) { showAuthError('서버와 연결할 수 없습니다.'); } finally { btn.disabled = false; btn.textContent = '잠금 해제'; }
 }
 
-function lockAppImmediately() {
-  hideAuthError();
-  showLockScreen('login', 0);
-  showToast('🔒 화면이 잠겼습니다.');
-}
-
+function lockAppImmediately() { hideAuthError(); showLockScreen('login', 0); showToast('🔒 화면이 잠겼습니다.'); }
 async function logoutCurrentDevice() {
-  const tok = getStoredSessionToken();
-  clearStoredSessionToken();
-  closeSettingsModal();
-  showLockScreen('login', 0);
-  if (tok) {
-    try { await postToGasApi({ action: 'LOGOUT', token: tok }); } catch (e) {}
-  }
+  const tok = getStoredSessionToken(); clearStoredSessionToken(); closeSettingsModal(); showLockScreen('login', 0);
+  if (tok) { try { await postToGasApi({ action: 'LOGOUT', token: tok }); } catch (e) {} }
   showToast('이 기기에서 로그아웃되었습니다.');
 }
-
 async function submitChangePassword() {
-  const curPw = document.getElementById('changePwCurrentInput').value.trim();
-  const newPw = document.getElementById('changePwNewInput').value.trim();
-  if (!curPw || newPw.length < 6) {
-    return showToast('현재 비밀번호와 6자 이상의 새 비밀번호를 입력해 주세요.');
-  }
+  const curPw = document.getElementById('changePwCurrentInput').value.trim(), newPw = document.getElementById('changePwNewInput').value.trim();
+  if (!curPw || newPw.length < 6) return showToast('현재 비밀번호와 6자 이상의 새 비밀번호를 입력해 주세요.');
   try {
-    const res = await postToGasApi({
-      action: 'CHANGE_PASSWORD',
-      currentPassword: curPw,
-      newPassword: newPw
-    });
-    document.getElementById('changePwCurrentInput').value = '';
-    document.getElementById('changePwNewInput').value = '';
-    if (!res || !res.ok) {
-      showToast('⚠️ ' + (res?.error || '비밀번호 변경에 실패했습니다.'));
-    } else {
-      const wasRemembered = !!safeStorage.get(AUTH_TOKEN_KEY);
-      saveStoredSessionToken(res.token, res.expiresAt, wasRemembered);
-      showToast('✅ 비밀번호가 변경되었으며 다른 기기는 모두 잠금 처리되었습니다.');
-    }
-  } catch (e) {
-    showToast('서버 통신 오류가 발생했습니다.');
-  }
+    const res = await postToGasApi({ action: 'CHANGE_PASSWORD', currentPassword: curPw, newPassword: newPw });
+    document.getElementById('changePwCurrentInput').value = ''; document.getElementById('changePwNewInput').value = '';
+    if (!res || !res.ok) showToast('⚠️ ' + (res?.error || '비밀번호 변경에 실패했습니다.'));
+    else { saveStoredSessionToken(res.token, res.expiresAt, !!safeStorage.get(AUTH_TOKEN_KEY)); showToast('✅ 비밀번호가 변경되었으며 다른 기기는 모두 잠금 처리되었습니다.'); }
+  } catch (e) { showToast('서버 통신 오류가 발생했습니다.'); }
 }
-
 function handleUnauthorizedResponse(res) {
   if (res && (res.status === 'unauthorized' || res.error === '인증이 필요합니다')) {
-    clearStoredSessionToken();
-    closeSettingsModal();
-    closeProfileModal();
-    showLockScreen('login', 0);
-    showAuthError('세션이 만료되었거나 다른 기기에서 비밀번호가 변경되었습니다. 다시 로그인해 주세요.');
-    return true;
+    clearStoredSessionToken(); closeSettingsModal(); closeProfileModal(); showLockScreen('login', 0);
+    showAuthError('세션이 만료되었습니다. 다시 로그인해 주세요.'); return true;
   }
   return false;
 }
 
-// =========================================================================
-// 7. 자동 스냅샷 & 상태 저장/동기화 엔진
-// =========================================================================
 function pushAutoSnapshot(reasonLabel) {
   try {
     const list = JSON.parse(safeStorage.get(SNAPSHOT_KEY) || '[]');
-    list.unshift({
-      savedAt: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-      reason: reasonLabel || '자동 저장',
-      data: JSON.stringify(state)
-    });
+    list.unshift({ savedAt: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' }), reason: reasonLabel || '자동 저장', data: JSON.stringify(state) });
     if (list.length > 5) list.length = 5;
     safeStorage.set(SNAPSHOT_KEY, JSON.stringify(list));
   } catch (e) {}
@@ -900,445 +578,200 @@ function restoreFromAutoSnapshot() {
   if (list.length === 0) return showToast('복구할 직전 스냅샷이 없습니다.');
   const latest = list[0];
   if (!confirm(`[${latest.savedAt} - ${latest.reason}] 직전 상태로 되돌리시겠습니까?`)) return;
-  state = JSON.parse(latest.data);
-  list.shift();
-  safeStorage.set(SNAPSHOT_KEY, JSON.stringify(list));
-  viewingArchiveIndex = null;
-  document.getElementById('archiveViewBanner').classList.add('hidden');
-  saveState(true);
-  closeSettingsModal();
-  initRenderAll();
-  showToast('↩️ 직전 상태로 복구되었습니다!');
+  state = JSON.parse(latest.data); list.shift(); safeStorage.set(SNAPSHOT_KEY, JSON.stringify(list));
+  viewingArchiveIndex = null; document.getElementById('archiveViewBanner').classList.add('hidden');
+  saveState(true); closeSettingsModal(); initRenderAll(); showToast('↩️ 직전 상태로 복구되었습니다!');
 }
 
 function getActiveData() {
   if (viewingArchiveIndex !== null && state.archivedSeasons[viewingArchiveIndex]) {
     const arch = state.archivedSeasons[viewingArchiveIndex];
-    return {
-      ...state,
-      seasonLabel: arch.season,
-      openingDate: arch.openingDate || state.openingDate,
-      closingDate: arch.closingDate || state.closingDate,
-      resortId: arch.resortId || state.resortId,
-      roundTripKm: arch.roundTripKm || state.roundTripKm,
-      seasonBudget: arch.seasonBudget || state.seasonBudget,
-      preSeasonFixedSpend: arch.preSeasonFixedSpend ?? 0,
-      schedules: arch.schedules || {},
-      expenses: arch.expenses || [],
-      diaries: arch.diaries || [],
-      benefitList: arch.benefitList || state.benefitList,
-      unlimitedBenefits: arch.unlimitedBenefits || state.unlimitedBenefits
-    };
+    return { ...state, seasonLabel: arch.season, openingDate: arch.openingDate || state.openingDate, closingDate: arch.closingDate || state.closingDate, resortId: arch.resortId || state.resortId, roundTripKm: arch.roundTripKm || state.roundTripKm, seasonBudget: arch.seasonBudget || state.seasonBudget, preSeasonFixedSpend: arch.preSeasonFixedSpend ?? 0, schedules: arch.schedules || {}, expenses: arch.expenses || [], diaries: arch.diaries || [], benefitList: arch.benefitList || state.benefitList, unlimitedBenefits: arch.unlimitedBenefits || state.unlimitedBenefits };
   }
   return state;
 }
 
 function saveState(syncCloud = true) {
   if (!isAppUnlocked) return;
-  if (viewingArchiveIndex !== null) {
-    showToast('과거 시즌 열람 중입니다. 수정하려면 현재 시즌으로 복귀하세요.');
-    return;
-  }
-  state.lastUpdatedTs = Date.now();
-  safeStorage.set(STORAGE_KEY, JSON.stringify(state));
-  const syncEl = document.getElementById('syncText');
-  if (syncEl) syncEl.textContent = '동기화됨';
+  if (viewingArchiveIndex !== null) { showToast('과거 시즌 열람 중입니다. 수정하려면 현재 시즌으로 복귀하세요.'); return; }
+  state.lastUpdatedTs = Date.now(); safeStorage.set(STORAGE_KEY, JSON.stringify(state));
+  const syncEl = document.getElementById('syncText'); if (syncEl) syncEl.textContent = '동기화됨';
   if (syncCloud && state.gasUrl) pushToGasCloud(false);
 }
 
-function getCurrentResort() {
-  const d = getActiveData();
-  return RESORT_PRESETS[d.resortId] || RESORT_PRESETS.vivaldi;
-}
-
+function getCurrentResort() { const d = getActiveData(); return RESORT_PRESETS[d.resortId] || RESORT_PRESETS.vivaldi; }
 function showToast(msg) {
-  const box = document.getElementById('toastBox');
-  document.getElementById('toastMsg').textContent = msg;
-  box.classList.remove('hidden');
-  clearTimeout(window._toastTimer);
-  window._toastTimer = setTimeout(() => box.classList.add('hidden'), 2600);
+  const box = document.getElementById('toastBox'); document.getElementById('toastMsg').textContent = msg;
+  box.classList.remove('hidden'); clearTimeout(window._toastTimer); window._toastTimer = setTimeout(() => box.classList.add('hidden'), 2600);
 }
 
-// =========================================================================
-// 8. 홈 대시보드 (개장일·폐장일 표기 + D-Day + 멀티시계 + 2x2 시즌패스 + 출격·기상)
-// =========================================================================
 function editOpeningDate() {
-  const val = prompt('스키장 공식 개장일(YYYY-MM-DD)을 입력하세요:', state.openingDate || '2026-11-27');
+  const val = prompt('시즌 공식 개장일(YYYY-MM-DD)을 입력하세요:', state.openingDate || '2026-11-27');
   if (val && /^\d{4}-\d{2}-\d{2}$/.test(val.trim())) {
     state.openingDate = val.trim();
-    const closeVal = prompt('스키장 공식 폐장일(YYYY-MM-DD)을 입력하세요:', state.closingDate || '2027-03-01');
-    if (closeVal && /^\d{4}-\d{2}-\d{2}$/.test(closeVal.trim())) {
-      state.closingDate = closeVal.trim();
-    }
-    saveState();
-    renderHomeDashboard();
-    showToast('개장일 및 폐장일이 변경되었습니다.');
+    const closeVal = prompt('시즌 공식 폐장일(YYYY-MM-DD)을 입력하세요:', state.closingDate || '2027-03-01');
+    if (closeVal && /^\d{4}-\d{2}-\d{2}$/.test(closeVal.trim())) state.closingDate = closeVal.trim();
+    saveState(); renderHomeDashboard(); showToast('개장일 및 폐장일이 변경되었습니다.');
   }
 }
-
 function saveSeasonDatesFromModal() {
-  const openVal = document.getElementById('settingsOpenDateInput').value;
-  const closeVal = document.getElementById('settingsCloseDateInput').value;
-  if (openVal) state.openingDate = openVal;
-  if (closeVal) state.closingDate = closeVal;
-  saveState();
-  renderHomeDashboard();
-  showToast('스키장 개장일 · 폐장일이 저장되었습니다.');
+  const openVal = document.getElementById('settingsOpenDateInput').value, closeVal = document.getElementById('settingsCloseDateInput').value;
+  if (openVal) state.openingDate = openVal; if (closeVal) state.closingDate = closeVal;
+  saveState(); renderHomeDashboard(); showToast('시즌 개장일 · 폐장일이 저장되었습니다.');
 }
-
-function copyResortAddress() {
-  const addr = '강원특별자치도 홍천군 서면 한치골길 262';
-  navigator.clipboard?.writeText(addr);
-  showToast('비발디파크 주소가 복사되었습니다.');
-}
+function copyResortAddress() { navigator.clipboard?.writeText('강원특별자치도 홍천군 서면 한치골길 262'); showToast('비발디파크 주소가 복사되었습니다.'); }
 
 function openB1MallModal() {
-  const box = document.getElementById('b1MallDirectoryList');
-  box.innerHTML = B1_MALL_DIRECTORY.map(sec => `
-    <div class="p-3 rounded-xl sub-box space-y-1.5">
-      <p class="text-[11px] font-black text-t-accent">${sec.cat}</p>
-      ${sec.items.map(it => `
-        <div class="flex items-center justify-between py-1 border-b border-slate-700/20 last:border-none">
-          <div class="min-w-0 pr-2">
-            <span class="font-bold text-t-main block truncate">${it.name}</span>
-            <span class="text-[10px] text-t-muted">${it.loc}</span>
-          </div>
-          <a href="tel:033-439-${it.ext.split('-')[0]}" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 font-black text-[10px] shrink-0 active:scale-95">
-            📞 ${it.ext}
-          </a>
-        </div>
-      `).join('')}
-    </div>
-  `).join('');
-  document.getElementById('b1MallModal').classList.remove('hidden');
-  lucide.createIcons();
+  document.getElementById('b1MallDirectoryList').innerHTML = B1_MALL_DIRECTORY.map(sec => `
+    <div class="p-3 rounded-xl sub-box space-y-1.5"><p class="text-[11px] font-black text-t-accent">${sec.cat}</p>
+    ${sec.items.map(it => `<div class="flex items-center justify-between py-1 border-b border-slate-700/20 last:border-none"><div class="min-w-0 pr-2"><span class="font-bold text-t-main block truncate">${it.name}</span><span class="text-[10px] text-t-muted">${it.loc}</span></div><a href="tel:033-439-${it.ext.split('-')[0]}" class="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 font-black text-[10px] shrink-0 active:scale-95">📞 ${it.ext}</a></div>`).join('')}</div>`).join('');
+  document.getElementById('b1MallModal').classList.remove('hidden'); lucide.createIcons();
 }
-
 function closeB1MallModal() { document.getElementById('b1MallModal').classList.add('hidden'); }
 
 function openVehicleModal() {
   const v = state.vehicleInfo;
   document.getElementById('vehCarNameInput').value = v.carName || '가족용 SUV';
-  document.getElementById('vehTireInput').value = v.tireInfo || '사계절 올웨더 타이어';
+  document.getElementById('vehTireInput').value = v.tireInfo || '미쉐린 CC3 올웨더 타이어';
   document.getElementById('vehEffInput').value = v.fuelEfficiency || 15.25;
   document.getElementById('vehPriceInput').value = v.fuelPricePerLiter || 1819;
-  document.getElementById('vehicleModal').classList.remove('hidden');
-  lucide.createIcons();
+  document.getElementById('vehicleModal').classList.remove('hidden'); lucide.createIcons();
 }
-
 function closeVehicleModal() { document.getElementById('vehicleModal').classList.add('hidden'); }
-
 function saveVehicleModal() {
   state.vehicleInfo.carName = document.getElementById('vehCarNameInput').value.trim() || '가족용 SUV';
-  state.vehicleInfo.tireInfo = document.getElementById('vehTireInput').value.trim() || '올웨더 타이어';
+  state.vehicleInfo.tireInfo = document.getElementById('vehTireInput').value.trim() || '미쉐린 CC3 올웨더 타이어';
   state.vehicleInfo.fuelEfficiency = Number(document.getElementById('vehEffInput').value) || 15.25;
   state.vehicleInfo.fuelPricePerLiter = Number(document.getElementById('vehPriceInput').value) || 1819;
-  saveState();
-  closeVehicleModal();
-  renderBudget();
-  showToast('차량 및 연비·유류 단가가 저장되었습니다.');
+  saveState(); closeVehicleModal(); renderBudget(); showToast('차량 및 연비·유류 단가가 저장되었습니다.');
 }
 
 function addHomeNotice() {
-  const inp = document.getElementById('homeNoticeInput');
-  const text = inp.value.trim();
-  if (!text) return;
+  const inp = document.getElementById('homeNoticeInput'), text = inp.value.trim(); if (!text) return;
   state.homeNotices.unshift({ id: 'n_' + Date.now(), text, pinned: state.homeNotices.length === 0 });
-  inp.value = '';
-  saveState();
-  renderHomeDashboard();
-  showToast('공지사항이 등록되었습니다.');
+  inp.value = ''; saveState(); renderHomeDashboard(); showToast('공지사항이 등록되었습니다.');
 }
-
-function pinMainHomeNotice(id) {
-  state.homeNotices.forEach(n => { n.pinned = (n.id === id); });
-  saveState();
-  renderHomeDashboard();
-  showToast('홈 화면 메인 중요 공지로 지정되었습니다.');
-}
-
+function pinMainHomeNotice(id) { state.homeNotices.forEach(n => { n.pinned = (n.id === id); }); saveState(); renderHomeDashboard(); showToast('홈 화면 메인 중요 공지로 지정되었습니다.'); }
 function deleteHomeNotice(id) {
   state.homeNotices = state.homeNotices.filter(n => n.id !== id);
-  if (state.homeNotices.length > 0 && !state.homeNotices.some(n => n.pinned)) {
-    state.homeNotices[0].pinned = true;
-  }
-  saveState();
-  renderHomeDashboard();
+  if (state.homeNotices.length > 0 && !state.homeNotices.some(n => n.pinned)) state.homeNotices[0].pinned = true;
+  saveState(); renderHomeDashboard();
 }
-
-function quickOpenMemberPass(memberId) {
-  currentEditingProfileId = memberId;
-  openSeasonPassPopup();
-}
+function quickOpenMemberPass(memberId) { currentEditingProfileId = memberId; openSeasonPassPopup('front'); }
 
 function renderHomeDashboard() {
   const dObj = getActiveData();
-  const openStr = dObj.openingDate || '2026-11-27';
-  const closeStr = dObj.closingDate || '2027-03-01';
-  const shortOpenStr = openStr.slice(2).replace(/-/g, '.');
-  const shortCloseStr = closeStr.slice(2).replace(/-/g, '.');
-  document.getElementById('openingDateLabel').textContent = `개장 ${shortOpenStr} · 폐장 ${shortCloseStr}`;
-
-  const openDt = new Date(openStr + 'T00:00:00');
-  const closeDt = new Date(closeStr + 'T00:00:00');
-  const nowDt = new Date();
+  const openStr = dObj.openingDate || '2026-11-27', closeStr = dObj.closingDate || '2027-03-01';
+  document.getElementById('openingDateLabel').textContent = `개장 ${openStr.slice(2).replace(/-/g, '.')} · 폐장 ${closeStr.slice(2).replace(/-/g, '.')}`;
+  const openDt = new Date(openStr + 'T00:00:00'), closeDt = new Date(closeStr + 'T00:00:00'), nowDt = new Date();
   const todayMidnight = new Date(nowDt.getFullYear(), nowDt.getMonth(), nowDt.getDate());
-  const diffDays = Math.round((todayMidnight - openDt) / (1000 * 60 * 60 * 24));
-  const diffClose = Math.round((closeDt - todayMidnight) / (1000 * 60 * 60 * 24));
-
-  const seasonPrefixMatch = (dObj.seasonLabel || '26/27').match(/^\d{2}\/\d{2}/);
-  const seasonPrefix = seasonPrefixMatch ? seasonPrefixMatch[0] : '26/27';
-  const heroEl = document.getElementById('openingDdayHero');
-  if (diffDays < 0) {
-    heroEl.textContent = `${seasonPrefix} D${diffDays}`;
-  } else if (diffDays === 0) {
-    heroEl.textContent = `${seasonPrefix} D-Day`;
-  } else {
-    heroEl.textContent = `${seasonPrefix} D-Day +${diffDays}`;
-  }
-
+  const diffDays = Math.round((todayMidnight - openDt) / 86400000), diffClose = Math.round((closeDt - todayMidnight) / 86400000);
+  const seasonPrefix = ((dObj.seasonLabel || '26/27').match(/^\d{2}\/\d{2}/) || ['26/27'])[0];
+  document.getElementById('openingDdayHero').textContent = diffDays < 0 ? `${seasonPrefix} D${diffDays}` : (diffDays === 0 ? `${seasonPrefix} D-Day` : `${seasonPrefix} D-Day +${diffDays}`);
   const closeSubEl = document.getElementById('closingDdaySub');
-  if (closeSubEl) {
-    if (diffClose > 0) closeSubEl.textContent = `폐장 D-${diffClose}`;
-    else if (diffClose === 0) closeSubEl.textContent = '오늘 폐장일';
-    else closeSubEl.textContent = '폐장 완료';
-  }
+  if (closeSubEl) closeSubEl.textContent = diffClose > 0 ? `폐장 D-${diffClose}` : (diffClose === 0 ? '오늘 폐장일' : '폐장 완료');
 
-  const doneDates = getCompletedVisitDatesForMember(dObj, 'ALL');
-  document.getElementById('homeVisitSummary').textContent = `방문 ${doneDates.size}회`;
+  document.getElementById('homeVisitSummary').textContent = `출격 ${getCompletedVisitDatesForMember(dObj, 'ALL').size}회`;
 
-  const futurePlanned = Object.entries(dObj.schedules || {})
-    .filter(([dt, info]) => dt >= todayIsoGlobal && info.status !== 'done')
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .slice(0, 3);
-
+  const futurePlanned = Object.entries(dObj.schedules || {}).filter(([dt, info]) => dt >= todayIsoGlobal && info.status !== 'done').sort((a, b) => a[0].localeCompare(b[0])).slice(0, 3);
   const nextTripsBox = document.getElementById('homeNextTripsList');
-  if (futurePlanned.length === 0) {
-    nextTripsBox.innerHTML = `<p class="text-[11px] text-t-muted py-1">예정 일정 없음 (달력 등록)</p>`;
-  } else {
+  if (futurePlanned.length === 0) nextTripsBox.innerHTML = `<p class="text-[11px] text-t-muted py-1">예정 일정 없음 (달력 등록)</p>`;
+  else {
     const dayNames = ['일', '월', '화', '수', '목', '금', '토'];
     nextTripsBox.innerHTML = futurePlanned.map(([dt, info]) => {
-      const targetDt = new Date(dt + 'T00:00:00');
-      const dDiff = Math.round((targetDt - todayMidnight) / (1000 * 60 * 60 * 24));
-      const dayChar = dayNames[targetDt.getDay()];
-      const kidsList = info.kids || [];
-      const crewTxt = kidsList.length === 0 ? '아빠' : `아빠+${kidsList.map(k => k[0]).join('·')}`;
-      const dotCls = info.status === 'confirmed' ? 'bg-emerald-400' : 'bg-amber-400';
-      return `
-        <button onclick="switchMainTab('gear')" class="w-full px-2 py-1.5 rounded-lg sub-box flex items-center justify-between text-[11px] active:scale-98">
-          <div class="flex items-center space-x-1.5 min-w-0">
-            <span class="w-1.5 h-1.5 rounded-full ${dotCls} shrink-0"></span>
-            <strong class="text-t-main shrink-0">${dt.slice(5)}(${dayChar})</strong>
-            <span class="text-[10px] text-t-sub truncate">${crewTxt}</span>
-          </div>
-          <span class="text-[10px] font-black text-t-accent shrink-0 ml-1">${dDiff === 0 ? '오늘' : 'D-' + dDiff}</span>
-        </button>
-      `;
+      const targetDt = new Date(dt + 'T00:00:00'), dDiff = Math.round((targetDt - todayMidnight) / 86400000);
+      const acts = (Array.isArray(info.activities) && info.activities.length) ? info.activities : ['ski'];
+      const actIcons = acts.map(a => getActivityMeta(a).icon).join('');
+      const kidsList = info.kids || [], crewTxt = kidsList.length === 0 ? '아빠' : `아빠+${kidsList.map(k => k[0]).join('·')}`;
+      return `<button onclick="switchMainTab('gear')" class="w-full px-2 py-1.5 rounded-lg sub-box flex items-center justify-between text-[11px] active:scale-98"><div class="flex items-center space-x-1.5 min-w-0"><span class="w-1.5 h-1.5 rounded-full ${info.status === 'confirmed' ? 'bg-emerald-400' : 'bg-amber-400'} shrink-0"></span><strong class="text-t-main shrink-0">${dt.slice(5)}(${dayNames[targetDt.getDay()]})</strong><span class="text-[10px] shrink-0">${actIcons}</span><span class="text-[10px] text-t-sub truncate">${crewTxt}</span></div><span class="text-[10px] font-black text-t-accent shrink-0 ml-1">${dDiff === 0 ? '오늘' : 'D-' + dDiff}</span></button>`;
     }).join('');
   }
 
-  const members4 = getAllMembersList();
-  document.getElementById('homeQuickPassBar').innerHTML = members4.map(m => {
-    const prof = state.profiles[m] || {};
-    const hasCard = !!prof.passCardPhoto;
-    const innerPhoto = prof.avatarPhoto
-      ? `<img src="${prof.avatarPhoto}" alt="${m}" class="w-full h-full object-cover object-top" />`
-      : `<div class="w-full h-full bg-sky-500/20 text-sky-400 font-black text-xs flex items-center justify-center">${m[0]}</div>`;
-    return `
-      <button onclick="quickOpenMemberPass('${m}')" title="${m} 시즌패스 카드 보기" class="aspect-square w-full rounded-xl overflow-hidden border ${hasCard ? 'border-emerald-400/80' : 'border-slate-700/60'} relative active:scale-95 transition">
-        ${innerPhoto}
-        ${hasCard ? `<span class="absolute bottom-1 right-1 w-2 h-2 rounded-full bg-emerald-400 ring-1 ring-black/60"></span>` : ''}
-      </button>
-    `;
+  document.getElementById('homeQuickPassBar').innerHTML = getAllMembersList().map(m => {
+    const prof = state.profiles[m] || {}, hasCard = !!(prof.passCardPhoto || prof.passCardBackPhoto);
+    const innerPhoto = prof.avatarPhoto ? `<img src="${prof.avatarPhoto}" alt="${m}" class="w-full h-full object-cover object-top" />` : `<div class="w-full h-full bg-sky-500/20 text-sky-400 font-black text-xs flex items-center justify-center">${m[0]}</div>`;
+    return `<button onclick="quickOpenMemberPass('${m}')" title="${m} 시즌패스 전체화면 보기" class="aspect-square w-full rounded-xl overflow-hidden border ${hasCard ? 'border-emerald-400/80' : 'border-slate-700/60'} relative active:scale-95 transition">${innerPhoto}${hasCard ? `<span class="absolute bottom-1 right-1 w-2 h-2 rounded-full bg-emerald-400 ring-1 ring-black/60"></span>` : ''}</button>`;
   }).join('');
 
   const mainNotice = state.homeNotices.find(n => n.pinned) || state.homeNotices[0];
   document.getElementById('homeMainPinnedNoticeText').textContent = mainNotice ? mainNotice.text : '등록된 공지사항이 없습니다.';
-
-  const listEl = document.getElementById('homeNoticeList');
-  listEl.innerHTML = state.homeNotices.length === 0
-    ? `<p class="text-[11px] text-t-muted text-center py-2">등록된 공지가 없습니다.</p>`
-    : state.homeNotices.map(n => `
-        <div class="flex items-center justify-between text-xs sub-box px-3 py-2 rounded-xl">
-          <button onclick="pinMainHomeNotice('${n.id}')" class="mr-2 text-sm shrink-0 ${n.pinned ? 'text-amber-400' : 'text-t-muted'}" title="메인 공지로 고정">
-            ${n.pinned ? '★' : '☆'}
-          </button>
-          <span class="flex-1 text-t-main font-semibold pr-2">${n.text}</span>
-          <button onclick="deleteHomeNotice('${n.id}')" class="text-t-muted hover:text-rose-400 text-xs shrink-0">✕</button>
-        </div>
-      `).join('');
+  document.getElementById('homeNoticeList').innerHTML = state.homeNotices.length === 0 ? `<p class="text-[11px] text-t-muted text-center py-2">등록된 공지가 없습니다.</p>` : state.homeNotices.map(n => `<div class="flex items-center justify-between text-xs sub-box px-3 py-2 rounded-xl"><button onclick="pinMainHomeNotice('${n.id}')" class="mr-2 text-sm shrink-0 ${n.pinned ? 'text-amber-400' : 'text-t-muted'}">${n.pinned ? '★' : '☆'}</button><span class="flex-1 text-t-main font-semibold pr-2">${n.text}</span><button onclick="deleteHomeNotice('${n.id}')" class="text-t-muted hover:text-rose-400 text-xs shrink-0">✕</button></div>`).join('');
 }
 
-// =========================================================================
-// 9. 상단 헤더 & 10종 테마 & 5탭 제어
-// =========================================================================
 function applyUiTheme(themeName) {
-  state.uiTheme = themeName;
-  document.body.setAttribute('data-theme', themeName);
-  document.querySelectorAll('.th-btn').forEach(b => {
-    b.style.outline = b.dataset.th === themeName ? '2px solid #38bdf8' : 'none';
-  });
-  applyCustomWallpaperRender();
-  saveState();
-  showToast('테마가 변경되었습니다.');
+  state.uiTheme = themeName; document.body.setAttribute('data-theme', themeName);
+  document.querySelectorAll('.th-btn').forEach(b => { b.style.outline = b.dataset.th === themeName ? '2px solid #38bdf8' : 'none'; });
+  applyCustomWallpaperRender(); saveState(); showToast('테마가 변경되었습니다.');
 }
-
 function editSeasonTitlePrompt() {
   if (viewingArchiveIndex !== null) return;
-  const next = prompt('앱 상단 제목을 입력하세요 (예: 27/28 스키 시즌 정복):', state.seasonLabel);
-  if (next && next.trim()) {
-    state.seasonLabel = next.trim();
-    saveState();
-    applyHeaderLabels();
-    renderHomeDashboard();
-    showToast('제목이 변경되었습니다.');
-  }
+  const next = prompt('앱 상단 제목을 입력하세요:', state.seasonLabel);
+  if (next && next.trim()) { state.seasonLabel = next.trim(); saveState(); applyHeaderLabels(); renderHomeDashboard(); showToast('제목이 변경되었습니다.'); }
 }
-
 function saveSeasonTitleFromModal() {
-  const val = document.getElementById('settingsTitleInput').value.trim();
-  if (!val) return;
-  state.seasonLabel = val;
-  saveState();
-  applyHeaderLabels();
-  renderHomeDashboard();
-  showToast('앱 제목이 저장되었습니다.');
+  const val = document.getElementById('settingsTitleInput').value.trim(); if (!val) return;
+  state.seasonLabel = val; saveState(); applyHeaderLabels(); renderHomeDashboard(); showToast('앱 제목이 저장되었습니다.');
 }
-
 function applyHeaderLabels() {
-  const d = getActiveData();
-  const resort = getCurrentResort();
+  const d = getActiveData(), resort = getCurrentResort();
   document.getElementById('headerSeasonTitle').textContent = d.seasonLabel || '26/27 스키 시즌 정복';
   document.getElementById('headerResortBadge').textContent = resort.shortName;
-
   const tickerStr = resort.hoursTicker || RESORT_PRESETS.vivaldi.hoursTicker;
-  const t1 = document.getElementById('resortHoursMarqueeText1');
-  const t2 = document.getElementById('resortHoursMarqueeText2');
-  if (t1) t1.textContent = tickerStr;
-  if (t2) t2.textContent = tickerStr;
-
-  const members4 = getAllMembersList();
-  document.getElementById('headerProfileChips').innerHTML = members4.map(m => {
-    const prof = state.profiles[m] || {};
-    const nick = prof.nickname ? `(${prof.nickname})` : '';
-    const faceIcon = prof.avatarPhoto
-      ? `<img src="${prof.avatarPhoto}" class="w-5 h-5 rounded-full object-cover object-top border border-sky-400 shrink-0" />`
-      : `<span class="w-5 h-5 rounded-full bg-sky-500/25 text-sky-400 font-black text-[10px] flex items-center justify-center shrink-0">${m[0]}</span>`;
-    return `
-      <button onclick="openProfileModal('${m}')" class="pl-1 pr-2 py-1 rounded-full sub-box text-[10px] font-bold text-t-sub hover:text-t-accent flex items-center space-x-1.5 shrink-0 active:scale-95">
-        ${faceIcon}
-        <span>${m}${nick}</span>
-      </button>
-    `;
+  if (document.getElementById('resortHoursMarqueeText1')) document.getElementById('resortHoursMarqueeText1').textContent = tickerStr;
+  if (document.getElementById('resortHoursMarqueeText2')) document.getElementById('resortHoursMarqueeText2').textContent = tickerStr;
+  document.getElementById('headerProfileChips').innerHTML = getAllMembersList().map(m => {
+    const prof = state.profiles[m] || {}, nick = prof.nickname ? `(${prof.nickname})` : '';
+    const faceIcon = prof.avatarPhoto ? `<img src="${prof.avatarPhoto}" class="w-5 h-5 rounded-full object-cover object-top border border-sky-400 shrink-0" />` : `<span class="w-5 h-5 rounded-full bg-sky-500/25 text-sky-400 font-black text-[10px] flex items-center justify-center shrink-0">${m[0]}</span>`;
+    return `<button onclick="openProfileModal('${m}')" class="pl-1 pr-2 py-1 rounded-full sub-box text-[10px] font-bold text-t-sub hover:text-t-accent flex items-center space-x-1.5 shrink-0 active:scale-95">${faceIcon}<span>${m}${nick}</span></button>`;
   }).join('');
 }
 
 function toggleAccordion(id, isMap = false) {
-  const el = document.getElementById(id);
-  const icon = document.getElementById(`icon-${id}`);
-  if (!el) return;
-  const willOpen = el.classList.contains('hidden');
-  el.classList.toggle('hidden');
+  const el = document.getElementById(id), icon = document.getElementById(`icon-${id}`); if (!el) return;
+  const willOpen = el.classList.contains('hidden'); el.classList.toggle('hidden');
   if (icon) icon.style.transform = willOpen ? 'rotate(180deg)' : 'rotate(0deg)';
   if (isMap && willOpen) setTimeout(initOrRefreshMap, 120);
 }
-
 function toggleAllAccordionsInCurrentTab() {
-  const activePanel = document.getElementById(`tab-${state.currentTab}`);
-  if (!activePanel) return;
+  const activePanel = document.getElementById(`tab-${state.currentTab}`); if (!activePanel) return;
   const bodies = activePanel.querySelectorAll('.accordion-body');
   const anyHidden = Array.from(bodies).some(b => b.classList.contains('hidden'));
   bodies.forEach(b => {
     const icon = document.getElementById(`icon-${b.id}`);
-    if (anyHidden) {
-      b.classList.remove('hidden');
-      if (icon) icon.style.transform = 'rotate(180deg)';
-      if (b.id === 'acc-map') setTimeout(initOrRefreshMap, 120);
-    } else {
-      b.classList.add('hidden');
-      if (icon) icon.style.transform = 'rotate(0deg)';
-    }
+    if (anyHidden) { b.classList.remove('hidden'); if (icon) icon.style.transform = 'rotate(180deg)'; if (b.id === 'acc-map') setTimeout(initOrRefreshMap, 120); }
+    else { b.classList.add('hidden'); if (icon) icon.style.transform = 'rotate(0deg)'; }
   });
 }
-
 function switchMainTab(tabId) {
   state.currentTab = tabId;
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
   document.getElementById(`tab-${tabId}`).classList.remove('hidden');
-
-  document.querySelectorAll('.nav-btn').forEach(btn => {
-    btn.className = 'nav-btn touch-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-t-muted';
-  });
-  const mBtn = document.getElementById(`nav-${tabId}`);
-  if (mBtn) mBtn.className = 'nav-btn touch-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-t-accent font-black';
-
-  document.querySelectorAll('.desk-nav-btn').forEach(btn => {
-    btn.className = 'desk-nav-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-t-muted flex items-center space-x-1';
-  });
-  const dBtn = document.getElementById(`desk-nav-${tabId}`);
-  if (dBtn) dBtn.className = 'desk-nav-btn px-2.5 py-1.5 rounded-lg text-xs font-black bg-t-accent flex items-center space-x-1 shadow-sm';
-
-  if (tabId === 'ops' && !document.getElementById('acc-map').classList.contains('hidden')) {
-    setTimeout(initOrRefreshMap, 120);
-  }
+  document.querySelectorAll('.nav-btn').forEach(btn => btn.className = 'nav-btn touch-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-t-muted');
+  const mBtn = document.getElementById(`nav-${tabId}`); if (mBtn) mBtn.className = 'nav-btn touch-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-t-accent font-black';
+  document.querySelectorAll('.desk-nav-btn').forEach(btn => btn.className = 'desk-nav-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-t-muted flex items-center space-x-1');
+  const dBtn = document.getElementById(`desk-nav-${tabId}`); if (dBtn) dBtn.className = 'desk-nav-btn px-2.5 py-1.5 rounded-lg text-xs font-black bg-t-accent flex items-center space-x-1 shadow-sm';
+  if (tabId === 'ops' && !document.getElementById('acc-map').classList.contains('hidden')) setTimeout(initOrRefreshMap, 120);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-// =========================================================================
-// 10. TAB 1: 날씨 + 슬로프 보드 + 출발시간 + 실시간 Follow Mode GPS 지도
-// =========================================================================
 function toggleSlopeOpenStatus(slopeName) {
   if (viewingArchiveIndex !== null) return;
   const idx = state.openSlopes.indexOf(slopeName);
-  if (idx >= 0) {
-    state.openSlopes.splice(idx, 1);
-    showToast(`[${slopeName}] 미오픈(대기) 상태로 전환되었습니다.`);
-  } else {
-    state.openSlopes.push(slopeName);
-    showToast(`🟢 [${slopeName}] 오픈 상태로 표시되었습니다.`);
-  }
-  saveState();
-  renderSlopeOpenBoard();
+  if (idx >= 0) { state.openSlopes.splice(idx, 1); showToast(`[${slopeName}] 미오픈(대기) 상태로 전환되었습니다.`); }
+  else { state.openSlopes.push(slopeName); showToast(`🟢 [${slopeName}] 오픈 상태로 표시되었습니다.`); }
+  saveState(); renderSlopeOpenBoard();
 }
 
 function renderSlopeOpenBoard() {
-  const resort = getCurrentResort();
-  const items = resort.slopeStatusItems || [];
-  const openList = state.openSlopes || [];
+  const resort = getCurrentResort(), items = resort.slopeStatusItems || [], openList = state.openSlopes || [];
   const openCount = items.filter(it => openList.includes(it.name)).length;
-
   const sumEl = document.getElementById('slopeOpenSummaryText');
-  if (sumEl) {
-    sumEl.textContent = `전체 ${items.length}면 중 ${openCount}면 오픈 중 · 각 슬로프를 터치하면 오픈/미오픈 상태를 변경할 수 있습니다.`;
-  }
-
-  const boardEl = document.getElementById('slopeOpenStatusBoard');
-  if (!boardEl) return;
-
-  boardEl.innerHTML = items.map(it => {
-    const isOpen = openList.includes(it.name);
-    if (isOpen) {
-      return `
-        <button type="button" onclick="toggleSlopeOpenStatus('${it.name}')" class="p-2.5 rounded-xl border-2 text-left transition active:scale-95 shadow-sm ${it.colorCls}">
-          <div class="flex items-center justify-between">
-            <span class="px-1.5 py-0.5 rounded text-[9px] font-black ${it.badgeCls}">${it.level}</span>
-            <span class="text-[9px] font-black text-emerald-500">● 오픈</span>
-          </div>
-          <div class="text-xs font-black text-t-main mt-1.5">${it.name}</div>
-        </button>
-      `;
-    } else {
-      return `
-        <button type="button" onclick="toggleSlopeOpenStatus('${it.name}')" class="p-2.5 rounded-xl sub-box grayscale opacity-55 text-left transition active:scale-95">
-          <div class="flex items-center justify-between">
-            <span class="px-1.5 py-0.5 rounded text-[9px] font-black bg-slate-500/30 text-t-muted">${it.level}</span>
-            <span class="text-[9px] font-bold text-t-muted">미오픈</span>
-          </div>
-          <div class="text-xs font-bold text-t-muted mt-1.5">${it.name}</div>
-        </button>
-      `;
-    }
-  }).join('');
+  if (sumEl) sumEl.textContent = `전체 ${items.length}면 중 ${openCount}면 오픈 중 · 각 슬로프를 터치하면 오픈/미오픈 상태를 변경할 수 있습니다.`;
+  const boardEl = document.getElementById('slopeOpenStatusBoard'); if (!boardEl) return;
+  boardEl.innerHTML = items.map(it => openList.includes(it.name)
+    ? `<button type="button" onclick="toggleSlopeOpenStatus('${it.name}')" class="p-2.5 rounded-xl border-2 text-left transition active:scale-95 shadow-sm ${it.colorCls}"><div class="flex items-center justify-between"><span class="px-1.5 py-0.5 rounded text-[9px] font-black ${it.badgeCls}">${it.level}</span><span class="text-[9px] font-black text-emerald-500">● 오픈</span></div><div class="text-xs font-black text-t-main mt-1.5">${it.name}</div></button>`
+    : `<button type="button" onclick="toggleSlopeOpenStatus('${it.name}')" class="p-2.5 rounded-xl sub-box grayscale opacity-55 text-left transition active:scale-95"><div class="flex items-center justify-between"><span class="px-1.5 py-0.5 rounded text-[9px] font-black bg-slate-500/30 text-t-muted">${it.level}</span><span class="text-[9px] font-bold text-t-muted">미오픈</span></div><div class="text-xs font-bold text-t-muted mt-1.5">${it.name}</div></button>`
+  ).join('');
 }
 
 async function fetchSkiWeather(force = false) {
@@ -1346,45 +779,22 @@ async function fetchSkiWeather(force = false) {
   document.getElementById('weatherCardTitle').textContent = `${resort.fullName} 설질 & 기상`;
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${resort.lat}&longitude=${resort.lng}&daily=weathercode,temperature_2m_max,temperature_2m_min,snowfall_sum,windspeed_10m_max&timezone=Asia%2FSeoul&forecast_days=4`;
   try {
-    const res = await fetch(url);
-    const data = await res.json();
-    state.weatherCache = {
-      resortId: resort.id,
-      fetchedAt: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }),
-      daily: data.daily
-    };
-    saveState(false);
-    renderWeather();
+    const res = await fetch(url); const data = await res.json();
+    state.weatherCache = { resortId: resort.id, fetchedAt: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }), daily: data.daily };
+    saveState(false); renderWeather();
     if (force) showToast(`${resort.fullName} 최신 기상을 반영했습니다.`);
-  } catch (e) {
-    if (state.weatherCache) renderWeather();
-  }
+  } catch (e) { if (state.weatherCache) renderWeather(); }
 }
 
 function renderWeather() {
   const resort = getCurrentResort();
   document.getElementById('weatherCardTitle').textContent = `${resort.fullName} 설질 & 기상`;
   if (!state.weatherCache?.daily) return;
-  const d = state.weatherCache.daily;
-  const minT = Math.round(d.temperature_2m_min[0]);
-  const maxT = Math.round(d.temperature_2m_max[0]);
-  const snow = d.snowfall_sum[0];
-  const windMs = (d.windspeed_10m_max[0] / 3.6).toFixed(1);
-
-  let badgeText = '🎿 정설 쾌적';
-  let tipText = `영하권 정설 유지(${minT}°~${maxT}°C). 아이들 연습하기 좋은 컨디션!`;
-
-  if (snow >= 2) {
-    badgeText = '❄️ 신설 파우더';
-    tipText = `눈 ${snow}cm 예보! 고글·바라클라바 및 방한 철저히 준비`;
-  } else if (windMs >= 7.0) {
-    badgeText = '💨 강풍 주의';
-    tipText = `최대 풍속 ${windMs}m/s! 리프트 바람막이·핫팩 2개씩 필수`;
-  } else if (maxT >= 5) {
-    badgeText = '☀️ 오전 집중';
-    tipText = `낮 최고 ${maxT}°C로 오후 습설 예상. 오전 집중 후 워터파크 추천!`;
-  }
-
+  const d = state.weatherCache.daily, minT = Math.round(d.temperature_2m_min[0]), maxT = Math.round(d.temperature_2m_max[0]), snow = d.snowfall_sum[0], windMs = (d.windspeed_10m_max[0] / 3.6).toFixed(1);
+  let badgeText = '🎿 정설 쾌적', tipText = `영하권 정설 유지(${minT}°~${maxT}°C). 아이들 연습하기 좋은 컨디션!`;
+  if (snow >= 2) { badgeText = '❄️ 신설 파우더'; tipText = `눈 ${snow}cm 예보! 고글·바라클라바 및 방한 철저히 준비`; }
+  else if (windMs >= 7.0) { badgeText = '💨 강풍 주의'; tipText = `최대 풍속 ${windMs}m/s! 리프트 바람막이·핫팩 2개씩 필수`; }
+  else if (maxT >= 5) { badgeText = '☀️ 오전 집중'; tipText = `낮 최고 ${maxT}°C로 오후 습설 예상. 오전 집중 후 오션월드 추천!`; }
   document.getElementById('todaySnowBadge').textContent = badgeText;
   document.getElementById('todayOutfitTip').textContent = tipText;
   document.getElementById('todayTempBig').textContent = `${minT}° / ${maxT}°`;
@@ -1393,1006 +803,341 @@ function renderWeather() {
 
   const labels = ['오늘', '내일', '모레', '3일후'];
   const emojis = c => [71,73,75,77,85,86].includes(c) ? '🌨️' : [51,53,55,61,63,65,80,81,82].includes(c) ? '🌧️' : [1,2,3].includes(c) ? '⛅' : '☀️';
-
   const home2Grid = document.getElementById('homeTwoDayWeatherGrid');
   if (home2Grid) {
     home2Grid.innerHTML = d.time.slice(0, 2).map((dtStr, i) => {
-      const dt = new Date(dtStr);
-      const sSum = d.snowfall_sum[i];
-      return `
-        <button onclick="switchMainTab('ops')" class="p-1.5 rounded-xl sub-box flex flex-col items-center justify-center text-center active:scale-95">
-          <span class="text-[9px] font-black ${i === 0 ? 'text-t-accent' : 'text-t-muted'}">${labels[i]} ${dt.getMonth()+1}/${dt.getDate()}</span>
-          <span class="text-base leading-none my-1">${emojis(d.weathercode[i])}</span>
-          <span class="text-[11px] font-black text-t-main">${Math.round(d.temperature_2m_min[i])}°/${Math.round(d.temperature_2m_max[i])}°</span>
-          <span class="text-[8px] text-t-sub mt-0.5">${sSum > 0 ? `눈 ${sSum}cm` : (Math.round(d.temperature_2m_max[i]) <= 2 ? '정설최적' : '영상')}</span>
-        </button>
-      `;
+      const dt = new Date(dtStr), sSum = d.snowfall_sum[i];
+      return `<button onclick="switchMainTab('ops')" class="p-1.5 rounded-xl sub-box flex flex-col items-center justify-center text-center active:scale-95"><span class="text-[9px] font-black ${i === 0 ? 'text-t-accent' : 'text-t-muted'}">${labels[i]} ${dt.getMonth()+1}/${dt.getDate()}</span><span class="text-base leading-none my-1">${emojis(d.weathercode[i])}</span><span class="text-[11px] font-black text-t-main">${Math.round(d.temperature_2m_min[i])}°/${Math.round(d.temperature_2m_max[i])}°</span><span class="text-[8px] text-t-sub mt-0.5">${sSum > 0 ? `눈 ${sSum}cm` : (Math.round(d.temperature_2m_max[i]) <= 2 ? '정설최적' : '영상')}</span></button>`;
     }).join('');
   }
-
   document.getElementById('weatherForecastGrid').innerHTML = d.time.map((dtStr, i) => {
     const dt = new Date(dtStr);
-    return `
-      <div class="p-2 rounded-xl sub-box text-center">
-        <div class="text-[10px] font-black ${i === 0 ? 'text-t-accent' : 'text-t-muted'}">${labels[i]} ${dt.getMonth()+1}/${dt.getDate()}</div>
-        <div class="text-lg my-0.5">${emojis(d.weathercode[i])}</div>
-        <div class="text-xs font-black text-t-main">${Math.round(d.temperature_2m_min[i])}°/${Math.round(d.temperature_2m_max[i])}°</div>
-        <div class="text-[10px] text-t-muted mt-0.5">${d.snowfall_sum[i] > 0 ? `눈 ${d.snowfall_sum[i]}cm` : `풍 ${(d.windspeed_10m_max[i]/3.6).toFixed(0)}m/s`}</div>
-      </div>
-    `;
+    return `<div class="p-2 rounded-xl sub-box text-center"><div class="text-[10px] font-black ${i === 0 ? 'text-t-accent' : 'text-t-muted'}">${labels[i]} ${dt.getMonth()+1}/${dt.getDate()}</div><div class="text-lg my-0.5">${emojis(d.weathercode[i])}</div><div class="text-xs font-black text-t-main">${Math.round(d.temperature_2m_min[i])}°/${Math.round(d.temperature_2m_max[i])}°</div><div class="text-[10px] text-t-muted mt-0.5">${d.snowfall_sum[i] > 0 ? `눈 ${d.snowfall_sum[i]}cm` : `풍 ${(d.windspeed_10m_max[i]/3.6).toFixed(0)}m/s`}</div></div>`;
   }).join('');
 }
 
 function setDayType(t) { state.dayType = t; saveState(); renderArrivalPredictor(); }
 function setDepartureTime(t) { if (!t || state.departureTime === t) return; state.departureTime = t; saveState(); renderArrivalPredictor(); }
 function setDepartureTimeNow() {
-  const now = new Date();
-  const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  document.getElementById('customDepartureTimeInput').value = hhmm;
-  setDepartureTime(hhmm);
+  const now = new Date(), hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  document.getElementById('customDepartureTimeInput').value = hhmm; setDepartureTime(hhmm);
 }
-
 function renderArrivalPredictor() {
   const resort = getCurrentResort();
-  ['weekday', 'weekend'].forEach(k => {
-    const btn = document.getElementById(`dayType-${k}`);
-    btn.className = state.dayType === k
-      ? 'touch-btn rounded-xl text-xs font-black border border-amber-400 bg-amber-500/20 text-amber-400'
-      : 'touch-btn rounded-xl text-xs font-bold sub-box text-t-muted';
-  });
-
+  ['weekday', 'weekend'].forEach(k => { document.getElementById(`dayType-${k}`).className = state.dayType === k ? 'touch-btn rounded-xl text-xs font-black border border-amber-400 bg-amber-500/20 text-amber-400' : 'touch-btn rounded-xl text-xs font-bold sub-box text-t-muted'; });
   const timeInput = document.getElementById('customDepartureTimeInput');
-  if (timeInput && document.activeElement !== timeInput) {
-    timeInput.value = state.departureTime || '06:30';
-  }
-
+  if (timeInput && document.activeElement !== timeInput) timeInput.value = state.departureTime || '06:30';
   const [hh, mm] = (state.departureTime || '06:30').split(':').map(Number);
   const baseMins = Math.round((resort.roundTripKm / 2) * 0.9);
   let travelMins = state.dayType === 'weekday' ? baseMins : baseMins + 15;
   if (state.dayType === 'weekend' && hh >= 7 && hh <= 12) travelMins += 25;
   else if (state.dayType === 'weekday' && ((hh >= 7 && hh <= 9) || (hh >= 17 && hh <= 19))) travelMins += 15;
-
-  const arrTotal = hh * 60 + mm + travelMins;
-  const arrStr = `${String(Math.floor(arrTotal / 60) % 24).padStart(2, '0')}:${String(arrTotal % 60).padStart(2, '0')}`;
-  const prepDoneTotal = arrTotal + 35;
-  const prepDoneStr = `${String(Math.floor(prepDoneTotal / 60) % 24).padStart(2, '0')}:${String(prepDoneTotal % 60).padStart(2, '0')}`;
-
+  const arrTotal = hh * 60 + mm + travelMins, arrStr = `${String(Math.floor(arrTotal / 60) % 24).padStart(2, '0')}:${String(arrTotal % 60).padStart(2, '0')}`;
+  const prepDoneTotal = arrTotal + 35, prepDoneStr = `${String(Math.floor(prepDoneTotal / 60) % 24).padStart(2, '0')}:${String(prepDoneTotal % 60).padStart(2, '0')}`;
   document.getElementById('arrivalSummaryChip').textContent = `도착 ${arrStr}`;
-
-  const trafficComment = state.dayType === 'weekend'
-    ? (hh < 7 ? '주말 새벽 출발로 정체 구간을 피할 수 있는 쾌적한 시간대입니다.' : '주말 오전·낮 시간대 양평~홍천 국도 및 진입로 정체가 반영되었습니다.')
-    : (hh >= 7 && hh <= 9 ? '평일 출근 시간대 수도권 외곽 정체가 소폭 반영되었습니다.' : '평일 원활한 소통이 예상되는 시간대입니다.');
-
-  document.getElementById('arrivalPredictionBox').innerHTML = `
-    <div class="flex items-center justify-between border-b border-slate-700/30 pb-2">
-      <span class="text-t-muted">통상 주행 소요시간 (${resort.shortName} · ${state.dayType === 'weekend' ? '주말' : '평일'})</span>
-      <strong class="text-t-main">약 ${Math.floor(travelMins/60)}시간 ${travelMins%60}분</strong>
-    </div>
-    <div class="flex items-center justify-between border-b border-slate-700/30 pb-2">
-      <span class="text-t-muted">리조트 도착 ➔ 장비 착용 후 탑승</span>
-      <strong class="text-t-accent">${arrStr} 도착 ➔ ${prepDoneStr} 입성</strong>
-    </div>
-    <p class="text-[11px] text-t-sub leading-relaxed pt-1">• ${trafficComment}</p>
-  `;
+  const trafficComment = state.dayType === 'weekend' ? (hh < 7 ? '주말 새벽 출발로 정체 구간을 피할 수 있는 쾌적한 시간대입니다.' : '주말 오전·낮 시간대 진입로 정체가 반영되었습니다.') : (hh >= 7 && hh <= 9 ? '평일 출근 시간대 수도권 외곽 정체가 소폭 반영되었습니다.' : '평일 원활한 소통이 예상됩니다.');
+  document.getElementById('arrivalPredictionBox').innerHTML = `<div class="flex items-center justify-between border-b border-slate-700/30 pb-2"><span class="text-t-muted">통상 주행 소요시간 (${resort.shortName} · ${state.dayType === 'weekend' ? '주말' : '평일'})</span><strong class="text-t-main">약 ${Math.floor(travelMins/60)}시간 ${travelMins%60}분</strong></div><div class="flex items-center justify-between border-b border-slate-700/30 pb-2"><span class="text-t-muted">리조트 도착 ➔ 준비 후 입장</span><strong class="text-t-accent">${arrStr} 도착 ➔ ${prepDoneStr} 입성</strong></div><p class="text-[11px] text-t-sub leading-relaxed pt-1">• ${trafficComment}</p>`;
 }
 
-function changeKidSkillLevel(kid, delta) {
-  const cur = state.kidLevels[kid] || 1;
-  state.kidLevels[kid] = Math.max(1, Math.min(5, cur + delta));
-  saveState();
-  renderSlopeGuide();
-  showToast(`${kid} 레벨이 Lv.${state.kidLevels[kid]}로 조정되었습니다.`);
-}
-
-function resetKidLevelsToDefault() {
-  const kids = getKidIdsList();
-  const baseVals = [3, 2, 1];
-  kids.forEach((k, idx) => { state.kidLevels[k] = baseVals[idx] || 1; });
-  saveState();
-  renderSlopeGuide();
-  showToast('초기 권장 스키 레벨 기준으로 복원했습니다.');
-}
-
+function changeKidSkillLevel(kid, delta) { state.kidLevels[kid] = Math.max(1, Math.min(5, (state.kidLevels[kid] || 1) + delta)); saveState(); renderSlopeGuide(); showToast(`${kid} 레벨이 Lv.${state.kidLevels[kid]}로 조정되었습니다.`); }
+function resetKidLevelsToDefault() { const baseVals = [3, 2, 1]; getKidIdsList().forEach((k, idx) => { state.kidLevels[k] = baseVals[idx] || 1; }); saveState(); renderSlopeGuide(); showToast('초기 권장 스키 레벨 기준으로 복원했습니다.'); }
 function renderSlopeGuide() {
-  const resort = getCurrentResort();
-  const kids = getKidIdsList();
-  const youngest = kids[kids.length - 1];
-  const banner = document.getElementById('crewStrategyBanner');
-
-  if (state.activeKids.length === 0) {
-    banner.innerHTML = `<strong>🏂 아빠 단독 출격 작전:</strong> 개인 폼 교정 및 카빙 턴 연습에 집중할 수 있는 시간입니다. 중급(재즈·힙합) 및 상급 슬로프 컨디션을 점검해 보세요.`;
-  } else if (youngest && state.activeKids.includes(youngest)) {
-    banner.innerHTML = `<strong>👨‍👧‍👦 아빠 + ${youngest}(포함) 동행 작전:</strong> 막내는 하단 <strong>초급(발라드) 슬로프</strong>에서 A자 제동·리프트 적응에 집중하고, 형·누나는 같은 하단/초중급 라인에서 함께 호흡을 맞추는 것이 안전합니다.`;
-  } else {
-    banner.innerHTML = `<strong>👦 아빠 + ${state.activeKids.join('·')} 집중 작전:</strong> 초급 하단 대기 없이 <strong>초중급 → 중급 슬로프</strong> 리프트를 함께 타며 턴 자세 교정 및 촬영을 진행할 수 있습니다.`;
-  }
-
+  const resort = getCurrentResort(), kids = getKidIdsList(), youngest = kids[kids.length - 1], banner = document.getElementById('crewStrategyBanner');
+  if (state.activeKids.length === 0) banner.innerHTML = `<strong>🏂 아빠 단독 출격 작전:</strong> 개인 폼 교정 및 카빙 턴 연습에 집중할 수 있는 시간입니다.`;
+  else if (youngest && state.activeKids.includes(youngest)) banner.innerHTML = `<strong>👨‍👧‍👦 아빠 + ${youngest}(포함) 동행 작전:</strong> 막내는 하단 <strong>초급(발라드) 슬로프</strong>에서 A자 제동·리프트 적응에 집중하고, 형·누나는 같은 하단/초중급 라인에서 함께 호흡을 맞추는 것이 안전합니다.`;
+  else banner.innerHTML = `<strong>👦 아빠 + ${state.activeKids.join('·')} 집중 작전:</strong> 초급 하단 대기 없이 <strong>초중급 → 중급 슬로프</strong> 리프트를 함께 타며 턴 자세 교정 및 촬영을 진행할 수 있습니다.`;
   document.getElementById('kidLevelCards').innerHTML = kids.map(kid => {
-    const lvNum = state.kidLevels[kid] || 1;
-    const lvObj = SKILL_LEVELS.find(s => s.level === lvNum) || SKILL_LEVELS[0];
-    return `
-      <div class="p-3 rounded-xl sub-box flex items-center justify-between">
-        <div class="min-w-0 pr-2">
-          <div class="flex items-center space-x-1.5">
-            <span class="text-xs font-black text-t-main">${kid}</span>
-            <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-400">${lvObj.name}</span>
-          </div>
-          <p class="text-[11px] text-emerald-400 font-bold mt-1">추천 코스: ${lvObj.slope}</p>
-        </div>
-        <div class="flex items-center space-x-1.5 shrink-0">
-          <button onclick="changeKidSkillLevel('${kid}', -1)" class="w-11 h-11 rounded-xl input-box flex items-center justify-center active:scale-90">
-            <i data-lucide="arrow-down" class="w-4 h-4"></i>
-          </button>
-          <button onclick="changeKidSkillLevel('${kid}', 1)" class="px-3 h-11 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 font-black text-[11px] flex items-center space-x-0.5 active:scale-90">
-            <i data-lucide="arrow-up" class="w-3.5 h-3.5"></i><span>UP</span>
-          </button>
-        </div>
-      </div>
-    `;
+    const lvNum = state.kidLevels[kid] || 1, lvObj = SKILL_LEVELS.find(s => s.level === lvNum) || SKILL_LEVELS[0];
+    return `<div class="p-3 rounded-xl sub-box flex items-center justify-between"><div class="min-w-0 pr-2"><div class="flex items-center space-x-1.5"><span class="text-xs font-black text-t-main">${kid}</span><span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-400">${lvObj.name}</span></div><p class="text-[11px] text-emerald-400 font-bold mt-1">추천 코스: ${lvObj.slope}</p></div><div class="flex items-center space-x-1.5 shrink-0"><button onclick="changeKidSkillLevel('${kid}', -1)" class="w-11 h-11 rounded-xl input-box flex items-center justify-center active:scale-90"><i data-lucide="arrow-down" class="w-4 h-4"></i></button><button onclick="changeKidSkillLevel('${kid}', 1)" class="px-3 h-11 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 font-black text-[11px] flex items-center space-x-0.5 active:scale-90"><i data-lucide="arrow-up" class="w-3.5 h-3.5"></i><span>UP</span></button></div></div>`;
   }).join('');
-
-  document.getElementById('slopeCatalogBox').innerHTML = `
-    <p class="font-black text-t-accent mb-1">🎿 ${resort.fullName} 슬로프 난이도 분류</p>
-    ${resort.slopeDetails.map(s => `<p class="leading-relaxed"><span class="px-1.5 py-0.5 rounded ${s.cls} font-black mr-1">${s.lv}</span><strong class="text-t-main">${s.name}:</strong> ${s.desc}</p>`).join('')}
-  `;
+  document.getElementById('slopeCatalogBox').innerHTML = `<p class="font-black text-t-accent mb-1">🎿 ${resort.fullName} 슬로프 난이도 분류</p>` + resort.slopeDetails.map(s => `<p class="leading-relaxed"><span class="px-1.5 py-0.5 rounded ${s.cls} font-black mr-1">${s.lv}</span><strong class="text-t-main">${s.name}:</strong> ${s.desc}</p>`).join('');
   lucide.createIcons();
 }
 
-let leafletMap = null;
-let userHeadingMarker = null;
-let currentHeadingDeg = 0;
-let compassListening = false;
-let gpsWatchId = null;
-let isMapFollowActive = false;
-
+let leafletMap = null, userHeadingMarker = null, currentHeadingDeg = 0, compassListening = false, gpsWatchId = null, isMapFollowActive = false;
 function renderMapPoiButtons() {
-  const resort = getCurrentResort();
-  const bar = document.getElementById('mapPoiButtonsBar');
-  if (!bar) return;
-  const followLabel = isMapFollowActive ? '추적중(ON)' : '내 위치+방향';
-  const followCls = isMapFollowActive ? 'bg-emerald-500 text-slate-950' : 'bg-rose-500 text-white';
-  const myLocBtn = `<button onclick="locateUserWithCompass()" id="mapFollowLocBtn" class="touch-btn px-2.5 py-1.5 rounded-lg ${followCls} text-[11px] font-black shrink-0 flex items-center space-x-1 shadow-sm active:scale-95"><i data-lucide="navigation" class="w-3 h-3"></i><span>${followLabel}</span></button>`;
-  const poiBtns = resort.pois.map(p => `<button onclick="focusMapPoi('${p.key}')" class="touch-btn px-2.5 py-1.5 rounded-lg sub-box text-t-sub text-[11px] font-bold shrink-0 active:scale-95">${p.label}</button>`).join('');
-  bar.innerHTML = myLocBtn + poiBtns;
+  const resort = getCurrentResort(), bar = document.getElementById('mapPoiButtonsBar'); if (!bar) return;
+  const followLabel = isMapFollowActive ? '추적중(ON)' : '내 위치+방향', followCls = isMapFollowActive ? 'bg-emerald-500 text-slate-950' : 'bg-rose-500 text-white';
+  bar.innerHTML = `<button onclick="locateUserWithCompass()" id="mapFollowLocBtn" class="touch-btn px-2.5 py-1.5 rounded-lg ${followCls} text-[11px] font-black shrink-0 flex items-center space-x-1 shadow-sm active:scale-95"><i data-lucide="navigation" class="w-3 h-3"></i><span>${followLabel}</span></button>` + resort.pois.map(p => `<button onclick="focusMapPoi('${p.key}')" class="touch-btn px-2.5 py-1.5 rounded-lg sub-box text-t-sub text-[11px] font-bold shrink-0 active:scale-95">${p.label}</button>`).join('');
   lucide.createIcons();
 }
-
 function initOrRefreshMap() {
-  const resort = getCurrentResort();
-  const container = document.getElementById('vivaldiMap');
+  const resort = getCurrentResort(), container = document.getElementById('vivaldiMap');
   if (!container || typeof L === 'undefined') return;
   if (!leafletMap) {
     leafletMap = L.map('vivaldiMap').setView([resort.lat, resort.lng], 16);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(leafletMap);
-
-    leafletMap.on('dragstart', () => {
-      if (isMapFollowActive) {
-        isMapFollowActive = false;
-        renderMapPoiButtons();
-        document.getElementById('mapStatusText').textContent = '🖐️ 지도 수동 탐색 중 — [내 위치+방향]을 다시 누르면 지도가 따라옵니다.';
-      }
-    });
+    leafletMap.on('dragstart', () => { if (isMapFollowActive) { isMapFollowActive = false; renderMapPoiButtons(); document.getElementById('mapStatusText').textContent = '🖐️ 지도 수동 탐색 중 — [내 위치+방향]을 다시 누르면 지도가 따라옵니다.'; } });
   }
   leafletMap.eachLayer(layer => { if (layer instanceof L.Marker && layer !== userHeadingMarker) leafletMap.removeLayer(layer); });
   resort.pois.forEach(p => { L.marker([p.lat, p.lng]).addTo(leafletMap).bindPopup(`<b>${p.label}</b><br><small>${p.desc}</small>`); });
   leafletMap.invalidateSize();
 }
-
 function focusMapPoi(key) {
-  initOrRefreshMap();
-  isMapFollowActive = false;
-  renderMapPoiButtons();
-  const resort = getCurrentResort();
-  const p = resort.pois.find(x => x.key === key);
-  if (!p || !leafletMap) return;
-  leafletMap.setView([p.lat, p.lng], 17);
-  document.getElementById('mapStatusText').textContent = `📍 ${p.label}: ${p.desc}`;
+  initOrRefreshMap(); isMapFollowActive = false; renderMapPoiButtons();
+  const resort = getCurrentResort(), p = resort.pois.find(x => x.key === key); if (!p || !leafletMap) return;
+  leafletMap.setView([p.lat, p.lng], 17); document.getElementById('mapStatusText').textContent = `📍 ${p.label}: ${p.desc}`;
 }
-
-function getCardinalDirection(deg) {
-  const dirs = ['북(N)', '북동(NE)', '동(E)', '남동(SE)', '남(S)', '남서(SW)', '서(W)', '북서(NW)'];
-  return dirs[Math.round(deg / 45) % 8];
-}
-
+function getCardinalDirection(deg) { const dirs = ['북(N)', '북동(NE)', '동(E)', '남동(SE)', '남(S)', '남서(SW)', '서(W)', '북서(NW)']; return dirs[Math.round(deg / 45) % 8]; }
 function updateHeadingConeRotation(deg) {
-  currentHeadingDeg = deg;
-  const cone = document.getElementById('userHeadingCone');
-  if (cone) cone.style.transform = `rotate(${deg}deg)`;
-  const chip = document.getElementById('compassHeadingChip');
-  if (chip) chip.textContent = `방향 ${getCardinalDirection(deg)}`;
+  currentHeadingDeg = deg; const cone = document.getElementById('userHeadingCone'); if (cone) cone.style.transform = `rotate(${deg}deg)`;
+  const chip = document.getElementById('compassHeadingChip'); if (chip) chip.textContent = `방향 ${getCardinalDirection(deg)}`;
 }
-
 function startCompassSensor() {
   if (compassListening) return;
-  const handler = e => {
-    let heading = typeof e.webkitCompassHeading === 'number' ? e.webkitCompassHeading : (e.alpha !== null ? (360 - e.alpha) % 360 : null);
-    if (heading !== null && !isNaN(heading)) updateHeadingConeRotation(Math.round(heading));
-  };
-  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
-    DeviceOrientationEvent.requestPermission().then(res => {
-      if (res === 'granted') { window.addEventListener('deviceorientation', handler, true); compassListening = true; }
-    }).catch(() => {});
-  } else {
-    window.addEventListener('deviceorientationabsolute', handler, true);
-    window.addEventListener('deviceorientation', handler, true);
-    compassListening = true;
-  }
+  const handler = e => { let heading = typeof e.webkitCompassHeading === 'number' ? e.webkitCompassHeading : (e.alpha !== null ? (360 - e.alpha) % 360 : null); if (heading !== null && !isNaN(heading)) updateHeadingConeRotation(Math.round(heading)); };
+  if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') { DeviceOrientationEvent.requestPermission().then(res => { if (res === 'granted') { window.addEventListener('deviceorientation', handler, true); compassListening = true; } }).catch(() => {}); }
+  else { window.addEventListener('deviceorientationabsolute', handler, true); window.addEventListener('deviceorientation', handler, true); compassListening = true; }
 }
-
 function locateUserWithCompass() {
-  initOrRefreshMap();
-  startCompassSensor();
+  initOrRefreshMap(); startCompassSensor();
   if (!navigator.geolocation) return showToast('GPS 위치 기능을 지원하지 않습니다.');
-
-  isMapFollowActive = true;
-  renderMapPoiButtons();
+  isMapFollowActive = true; renderMapPoiButtons();
   document.getElementById('mapStatusText').textContent = '📡 실시간 GPS 위치 추적 시작 — 이동하면 지도가 함께 따라옵니다...';
-
-  if (userHeadingMarker && leafletMap) {
-    leafletMap.setView(userHeadingMarker.getLatLng(), Math.max(leafletMap.getZoom(), 17), { animate: true });
-  }
-
+  if (userHeadingMarker && leafletMap) leafletMap.setView(userHeadingMarker.getLatLng(), Math.max(leafletMap.getZoom(), 17), { animate: true });
   if (gpsWatchId === null) {
-    gpsWatchId = navigator.geolocation.watchPosition(
-      pos => {
-        const { latitude, longitude, heading } = pos.coords;
-        if (typeof heading === 'number' && !isNaN(heading)) currentHeadingDeg = Math.round(heading);
-        const customDivIcon = L.divIcon({
-          className: '',
-          html: `<div class="heading-marker-wrap"><div id="userHeadingCone" class="heading-cone" style="transform: rotate(${currentHeadingDeg}deg);"></div><div class="heading-dot"></div></div>`,
-          iconSize: [64, 64], iconAnchor: [32, 32]
-        });
-        if (!userHeadingMarker) {
-          userHeadingMarker = L.marker([latitude, longitude], { icon: customDivIcon }).addTo(leafletMap)
-            .bindPopup(`<b>현재 내 위치</b><br><small>방향: ${getCardinalDirection(currentHeadingDeg)}</small>`);
-        } else {
-          userHeadingMarker.setLatLng([latitude, longitude]);
-          userHeadingMarker.setIcon(customDivIcon);
-        }
-
-        if (isMapFollowActive && leafletMap) {
-          leafletMap.panTo([latitude, longitude], { animate: true });
-          document.getElementById('mapStatusText').textContent = `🟢 실시간 위치 추적 중 (${getCardinalDirection(currentHeadingDeg)}) — 이동 시 지도 자동 추적`;
-        }
-      },
-      () => {
-        isMapFollowActive = false;
-        renderMapPoiButtons();
-        const resort = getCurrentResort();
-        leafletMap.setView([resort.lat, resort.lng], 16);
-        document.getElementById('mapStatusText').textContent = `⚠️ GPS 권한이 거부되어 ${resort.fullName} 중심으로 표시합니다.`;
-      },
-      { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
-    );
+    gpsWatchId = navigator.geolocation.watchPosition(pos => {
+      const { latitude, longitude, heading } = pos.coords;
+      if (typeof heading === 'number' && !isNaN(heading)) currentHeadingDeg = Math.round(heading);
+      const customDivIcon = L.divIcon({ className: '', html: `<div class="heading-marker-wrap"><div id="userHeadingCone" class="heading-cone" style="transform: rotate(${currentHeadingDeg}deg);"></div><div class="heading-dot"></div></div>`, iconSize: [64, 64], iconAnchor: [32, 32] });
+      if (!userHeadingMarker) userHeadingMarker = L.marker([latitude, longitude], { icon: customDivIcon }).addTo(leafletMap).bindPopup(`<b>현재 내 위치</b><br><small>방향: ${getCardinalDirection(currentHeadingDeg)}</small>`);
+      else { userHeadingMarker.setLatLng([latitude, longitude]); userHeadingMarker.setIcon(customDivIcon); }
+      if (isMapFollowActive && leafletMap) { leafletMap.panTo([latitude, longitude], { animate: true }); document.getElementById('mapStatusText').textContent = `🟢 실시간 위치 추적 중 (${getCardinalDirection(currentHeadingDeg)}) — 이동 시 지도 자동 추적`; }
+    }, () => { isMapFollowActive = false; renderMapPoiButtons(); const resort = getCurrentResort(); leafletMap.setView([resort.lat, resort.lng], 16); document.getElementById('mapStatusText').textContent = `⚠️ GPS 권한이 거부되어 ${resort.fullName} 중심으로 표시합니다.`; }, { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 });
   }
 }
-// =========================================================================
-// 11. TAB 2: 출격 캘린더 + 날짜 터치 시 입력/수정/삭제 팝업 모달
-// =========================================================================
-let modalEditingDate = '';
-let modalSelectedStatus = 'planned';
-let modalSelectedKids = [];
 
-function goCalendarToday() {
-  const now = new Date();
-  state.calYear = now.getFullYear();
-  state.calMonth = now.getMonth();
-  state.selectedCalDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-  renderCalendar();
-  showToast('오늘 날짜로 이동했습니다.');
-}
-
-function changeCalMonth(delta) {
-  state.calMonth += delta;
-  if (state.calMonth > 11) { state.calMonth = 0; state.calYear++; }
-  if (state.calMonth < 0) { state.calMonth = 11; state.calYear--; }
-  renderCalendar();
-}
-
-function onCalendarDateTap(dateStr) {
-  state.selectedCalDate = dateStr;
-  if (viewingArchiveIndex !== null) {
-    showToast('과거 시즌 열람 중에는 일정을 수정할 수 없습니다.');
-    return;
-  }
-  openCalendarScheduleModal(dateStr);
-}
-
+// TAB 2: 통합 출격 캘린더 & 장비
+let modalEditingDate = '', modalSelectedStatus = 'planned', modalSelectedKids = [], modalSelectedActivities = ['ski'];
+function goCalendarToday() { const now = new Date(); state.calYear = now.getFullYear(); state.calMonth = now.getMonth(); state.selectedCalDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`; renderCalendar(); showToast('오늘 날짜로 이동했습니다.'); }
+function changeCalMonth(delta) { state.calMonth += delta; if (state.calMonth > 11) { state.calMonth = 0; state.calYear++; } if (state.calMonth < 0) { state.calMonth = 11; state.calYear--; } renderCalendar(); }
+function onCalendarDateTap(dateStr) { state.selectedCalDate = dateStr; if (viewingArchiveIndex !== null) return showToast('과거 시즌 열람 중에는 일정을 수정할 수 없습니다.'); openCalendarScheduleModal(dateStr); }
 function openCalendarScheduleModal(dateStr) {
-  modalEditingDate = dateStr;
-  const existing = state.schedules[dateStr];
-  document.getElementById('calModalDateTitle').textContent = `${dateStr} 출격 일정 설정`;
-
+  modalEditingDate = dateStr; const existing = state.schedules[dateStr];
+  document.getElementById('calModalDateTitle').textContent = `${dateStr} 통합 출격 일정 설정`;
   modalSelectedStatus = existing ? (existing.status || 'planned') : 'planned';
-  modalSelectedKids = existing
-    ? (existing.kids !== undefined ? [...existing.kids] : (existing.members ? existing.members.filter(x => x !== '아빠') : []))
-    : [...getKidIdsList()];
-
+  modalSelectedActivities = (existing && Array.isArray(existing.activities) && existing.activities.length) ? [...existing.activities] : ['ski'];
+  modalSelectedKids = existing ? (existing.kids !== undefined ? [...existing.kids] : (existing.members ? existing.members.filter(x => x !== '아빠') : [])) : [...getKidIdsList()];
   document.getElementById('calModalDepartInput').value = existing?.departTime || state.departureTime || '06:30';
   document.getElementById('calModalArriveInput').value = existing?.arriveHomeTime || '';
   document.getElementById('calModalNoteInput').value = existing?.note || '';
-
   const delBtn = document.getElementById('calModalDeleteBtn');
-  if (existing) {
-    delBtn.classList.remove('opacity-40');
-    delBtn.disabled = false;
-  } else {
-    delBtn.classList.add('opacity-40');
-    delBtn.disabled = true;
-  }
-
-  renderCalModalStatusButtons();
-  renderCalModalKidsButtons();
-  document.getElementById('calendarScheduleModal').classList.remove('hidden');
-  lucide.createIcons();
+  if (existing) { delBtn.classList.remove('opacity-40'); delBtn.disabled = false; } else { delBtn.classList.add('opacity-40'); delBtn.disabled = true; }
+  renderCalModalStatusButtons(); renderCalModalActivitiesButtons(); renderCalModalKidsButtons();
+  document.getElementById('calendarScheduleModal').classList.remove('hidden'); lucide.createIcons();
 }
-
-function closeCalendarScheduleModal() {
-  document.getElementById('calendarScheduleModal').classList.add('hidden');
-}
-
-function setCalModalStatus(st) {
-  modalSelectedStatus = st;
-  renderCalModalStatusButtons();
-}
-
+function closeCalendarScheduleModal() { document.getElementById('calendarScheduleModal').classList.add('hidden'); }
+function setCalModalStatus(st) { modalSelectedStatus = st; renderCalModalStatusButtons(); }
 function renderCalModalStatusButtons() {
-  const styles = {
-    planned: 'border-amber-400 bg-amber-500/25 text-amber-400',
-    confirmed: 'border-emerald-400 bg-emerald-500/25 text-emerald-400',
-    done: 'border-sky-400 bg-sky-500/25 text-sky-400'
-  };
-  ['planned', 'confirmed', 'done'].forEach(k => {
-    const btn = document.getElementById(`calStBtn-${k}`);
-    if (!btn) return;
-    btn.className = modalSelectedStatus === k
-      ? `touch-btn rounded-xl text-xs font-black border-2 ${styles[k]}`
-      : 'touch-btn rounded-xl text-xs font-bold sub-box text-t-muted border border-transparent';
-  });
+  const styles = { planned: 'border-amber-400 bg-amber-500/25 text-amber-400', confirmed: 'border-emerald-400 bg-emerald-500/25 text-emerald-400', done: 'border-sky-400 bg-sky-500/25 text-sky-400' };
+  ['planned', 'confirmed', 'done'].forEach(k => { const btn = document.getElementById(`calStBtn-${k}`); if (btn) btn.className = modalSelectedStatus === k ? `touch-btn rounded-xl text-xs font-black border-2 ${styles[k]}` : 'touch-btn rounded-xl text-xs font-bold sub-box text-t-muted border border-transparent'; });
 }
-
-function toggleCalModalKid(kidId) {
-  const idx = modalSelectedKids.indexOf(kidId);
-  if (idx >= 0) modalSelectedKids.splice(idx, 1);
-  else modalSelectedKids.push(kidId);
-  renderCalModalKidsButtons();
+function toggleCalModalActivity(actId) {
+  const idx = modalSelectedActivities.indexOf(actId);
+  if (idx >= 0) {
+    if (modalSelectedActivities.length === 1) return showToast('최소 1개 이상의 활동 종류를 선택해야 합니다.');
+    modalSelectedActivities.splice(idx, 1);
+  } else modalSelectedActivities.push(actId);
+  renderCalModalActivitiesButtons();
 }
-
-function setCalModalKidsSolo() {
-  modalSelectedKids = [];
-  renderCalModalKidsButtons();
-}
-
-function setCalModalKidsAll() {
-  modalSelectedKids = [...getKidIdsList()];
-  renderCalModalKidsButtons();
-}
-
-function renderCalModalKidsButtons() {
-  const kidsMeta = getKidsMetaList();
-  const box = document.getElementById('calModalKidsGrid');
-  if (!box) return;
-  box.innerHTML = kidsMeta.map(k => {
-    const active = modalSelectedKids.includes(k.id);
-    return `
-      <button type="button" onclick="toggleCalModalKid('${k.id}')" class="touch-btn rounded-xl text-xs font-black border transition flex items-center justify-center space-x-1 ${
-        active ? `${k.activeCls} shadow-md` : 'input-box text-t-muted'
-      }">
-        <span class="px-1.5 py-0.5 rounded bg-black/20 text-[10px]">${k.short}</span>
-        <span class="truncate">${k.label}</span>
-      </button>
-    `;
+function renderCalModalActivitiesButtons() {
+  const box = document.getElementById('calModalActivitiesGrid'); if (!box) return;
+  box.innerHTML = ACTIVITY_TYPES.map(a => {
+    const active = modalSelectedActivities.includes(a.id);
+    return `<button type="button" onclick="toggleCalModalActivity('${a.id}')" class="py-2 px-2.5 rounded-xl text-xs font-black border transition flex items-center justify-center space-x-1 ${active ? a.pillCls + ' border-white/40 shadow-sm' : 'input-box text-t-muted'}"><span>${a.icon}</span><span class="truncate">${a.label}</span></button>`;
   }).join('');
 }
-
+function toggleCalModalKid(kidId) { const idx = modalSelectedKids.indexOf(kidId); if (idx >= 0) modalSelectedKids.splice(idx, 1); else modalSelectedKids.push(kidId); renderCalModalKidsButtons(); }
+function setCalModalKidsSolo() { modalSelectedKids = []; renderCalModalKidsButtons(); }
+function setCalModalKidsAll() { modalSelectedKids = [...getKidIdsList()]; renderCalModalKidsButtons(); }
+function renderCalModalKidsButtons() {
+  const box = document.getElementById('calModalKidsGrid'); if (!box) return;
+  box.innerHTML = getKidsMetaList().map(k => { const active = modalSelectedKids.includes(k.id); return `<button type="button" onclick="toggleCalModalKid('${k.id}')" class="touch-btn rounded-xl text-xs font-black border transition flex items-center justify-center space-x-1 ${active ? `${k.activeCls} shadow-md` : 'input-box text-t-muted'}"><span class="px-1.5 py-0.5 rounded bg-black/20 text-[10px]">${k.short}</span><span class="truncate">${k.label}</span></button>`; }).join('');
+}
 function saveCalendarScheduleFromModal() {
   if (!modalEditingDate || viewingArchiveIndex !== null) return;
   pushAutoSnapshot('달력 일정 저장 전');
-
-  state.schedules[modalEditingDate] = {
-    status: modalSelectedStatus,
-    kids: [...modalSelectedKids],
-    departTime: document.getElementById('calModalDepartInput').value || '',
-    arriveHomeTime: document.getElementById('calModalArriveInput').value || '',
-    note: document.getElementById('calModalNoteInput').value.trim()
-  };
-
-  saveState();
-  closeCalendarScheduleModal();
-  renderHomeDashboard();
-  renderCalendar();
-  renderBudget();
-  renderGrowthAndBadges();
-
-  const stLabel = modalSelectedStatus === 'done' ? '다녀옴 완료 (방문횟수 자동 반영)' : (modalSelectedStatus === 'confirmed' ? '출격 확정' : '예정');
-  showToast(`📅 ${modalEditingDate} [${stLabel}] 저장되었습니다.`);
+  state.schedules[modalEditingDate] = { status: modalSelectedStatus, activities: [...modalSelectedActivities], kids: [...modalSelectedKids], departTime: document.getElementById('calModalDepartInput').value || '', arriveHomeTime: document.getElementById('calModalArriveInput').value || '', note: document.getElementById('calModalNoteInput').value.trim() };
+  saveState(); closeCalendarScheduleModal(); renderHomeDashboard(); renderCalendar(); renderBudget(); renderGrowthAndBadges();
+  showToast(`📅 ${modalEditingDate} 통합 출격 일정이 저장되었습니다.`);
 }
-
 function deleteCalendarScheduleFromModal() {
   if (!modalEditingDate || !state.schedules[modalEditingDate]) return;
   if (!confirm(`${modalEditingDate} 일정을 삭제하시겠습니까?`)) return;
-  pushAutoSnapshot('달력 일정 삭제 전');
-  delete state.schedules[modalEditingDate];
-  saveState();
-  closeCalendarScheduleModal();
-  renderHomeDashboard();
-  renderCalendar();
-  renderBudget();
-  renderGrowthAndBadges();
-  showToast(`🗑️ ${modalEditingDate} 일정이 삭제되었습니다.`);
+  pushAutoSnapshot('달력 일정 삭제 전'); delete state.schedules[modalEditingDate];
+  saveState(); closeCalendarScheduleModal(); renderHomeDashboard(); renderCalendar(); renderBudget(); renderGrowthAndBadges(); showToast(`🗑️ ${modalEditingDate} 일정이 삭제되었습니다.`);
 }
-
-function calcHoursNumber(t1, t2) {
-  if (!t1 || !t2) return 4;
-  const [h1, m1] = t1.split(':').map(Number);
-  const [h2, m2] = t2.split(':').map(Number);
-  let diff = (h2 * 60 + m2) - (h1 * 60 + m1);
-  if (diff < 0) diff += 1440;
-  return Math.max(0.5, Math.round((diff / 60) * 10) / 10);
-}
+function calcHoursNumber(t1, t2) { if (!t1 || !t2) return 4; const [h1, m1] = t1.split(':').map(Number), [h2, m2] = t2.split(':').map(Number); let diff = (h2 * 60 + m2) - (h1 * 60 + m1); if (diff < 0) diff += 1440; return Math.max(0.5, Math.round((diff / 60) * 10) / 10); }
 
 function renderCalendar() {
-  const dObj = getActiveData();
-  const y = state.calYear;
-  const m = state.calMonth;
+  const dObj = getActiveData(), y = state.calYear, m = state.calMonth;
   document.getElementById('calMonthLabel').textContent = `${y}년 ${m + 1}월`;
-
-  const kidsMeta = getKidsMetaList();
-  const legendEl = document.getElementById('calendarLegendKids');
-  if (legendEl) {
-    legendEl.innerHTML = `<span class="px-1 rounded bg-sky-500 text-slate-950 font-black text-[9px]">아빠</span>` +
-      kidsMeta.map(k => `<span class="px-1 rounded font-black text-[9px] ${k.badgeCls}">${k.short}</span>`).join('');
-  }
-
-  const now = new Date();
-  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-
-  const firstDay = new Date(y, m, 1).getDay();
-  const lastDate = new Date(y, m + 1, 0).getDate();
+  const kidsMeta = getKidsMetaList(), legendEl = document.getElementById('calendarLegendKids');
+  if (legendEl) legendEl.innerHTML = `<span class="px-1 rounded bg-sky-500 text-slate-950 font-black text-[9px]">아빠</span>` + kidsMeta.map(k => `<span class="px-1 rounded font-black text-[9px] ${k.badgeCls}">${k.short}</span>`).join('');
+  const now = new Date(), todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const firstDay = new Date(y, m, 1).getDay(), lastDate = new Date(y, m + 1, 0).getDate();
   let html = '';
-
-  for (let i = 0; i < firstDay; i++) html += `<div class="h-14 rounded-xl opacity-30 sub-box"></div>`;
-
+  for (let i = 0; i < firstDay; i++) html += `<div class="h-16 rounded-xl opacity-30 sub-box"></div>`;
   for (let d = 1; d <= lastDate; d++) {
-    const dateStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-    const isToday = dateStr === todayStr;
-    const sc = (dObj.schedules || {})[dateStr];
-
-    let cls = isToday
-      ? 'sub-box border-2 border-sky-400 text-t-main font-black shadow-md'
-      : 'sub-box text-t-sub';
-    let statusLabel = isToday ? `<span class="text-[8px] font-black text-t-accent leading-none">오늘</span>` : '';
-    let badgesHtml = '';
-
+    const dateStr = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`, isToday = dateStr === todayStr, sc = (dObj.schedules || {})[dateStr];
+    let cls = isToday ? 'sub-box border-2 border-sky-400 text-t-main font-black shadow-md' : 'sub-box text-t-sub';
+    let statusLabel = isToday ? `<span class="text-[8px] font-black text-t-accent leading-none">오늘</span>` : '', badgesHtml = '', actIconsHtml = '';
     if (sc) {
+      const acts = (Array.isArray(sc.activities) && sc.activities.length) ? sc.activities : ['ski'];
+      actIconsHtml = `<span class="text-[9px] leading-none">${acts.map(a => getActivityMeta(a).icon).join('')}</span>`;
       const kidsList = sc.kids !== undefined ? sc.kids : (sc.members ? sc.members.filter(x => x !== '아빠') : []);
-      if (kidsList.length === 0) {
-        badgesHtml = `<div class="mt-0.5"><span class="px-1 rounded text-[8px] font-black leading-tight bg-sky-500 text-slate-950">아빠</span></div>`;
-      } else {
-        badgesHtml = `<div class="flex items-center justify-center space-x-0.5 mt-0.5">` +
-          kidsList.map(kId => {
-            const km = kidsMeta.find(x => x.id === kId);
-            const shortTxt = km ? km.short : (kId.length > 1 ? kId[kId.length - 1] : kId);
-            const bCls = km ? km.badgeCls : 'bg-indigo-500 text-white';
-            return `<span class="px-1 rounded text-[8px] font-black leading-tight ${bCls}">${shortTxt}</span>`;
-          }).join('') + `</div>`;
-      }
-
-      if (sc.status === 'planned') {
-        cls = `bg-amber-500/20 border-2 ${isToday ? 'border-sky-400' : 'border-amber-400'} text-t-main font-black`;
-        statusLabel = `<span class="text-[8px] font-black text-amber-400 leading-none">예정</span>`;
-      } else if (sc.status === 'confirmed') {
-        cls = `bg-emerald-500/25 border-2 ${isToday ? 'border-sky-400' : 'border-emerald-400'} text-t-main font-black`;
-        statusLabel = `<span class="text-[8px] font-black text-emerald-400 leading-none">확정!</span>`;
-      } else if (sc.status === 'done') {
-        cls = `bg-sky-500/25 border-2 ${isToday ? 'border-amber-400' : 'border-sky-400'} text-t-main font-black`;
-        statusLabel = `<span class="text-[8px] font-black text-sky-400 leading-none">완료</span>`;
-      }
+      badgesHtml = kidsList.length === 0 ? `<div class="mt-0.5"><span class="px-1 rounded text-[8px] font-black leading-tight bg-sky-500 text-slate-950">아빠</span></div>` : `<div class="flex items-center justify-center space-x-0.5 mt-0.5">` + kidsList.map(kId => { const km = kidsMeta.find(x => x.id === kId); return `<span class="px-1 rounded text-[8px] font-black leading-tight ${km ? km.badgeCls : 'bg-indigo-500 text-white'}">${km ? km.short : kId[kId.length - 1]}</span>`; }).join('') + `</div>`;
+      if (sc.status === 'planned') { cls = `bg-amber-500/20 border-2 ${isToday ? 'border-sky-400' : 'border-amber-400'} text-t-main font-black`; statusLabel = `<span class="text-[8px] font-black text-amber-400 leading-none">예정</span>`; }
+      else if (sc.status === 'confirmed') { cls = `bg-emerald-500/25 border-2 ${isToday ? 'border-sky-400' : 'border-emerald-400'} text-t-main font-black`; statusLabel = `<span class="text-[8px] font-black text-emerald-400 leading-none">확정!</span>`; }
+      else if (sc.status === 'done') { cls = `bg-sky-500/25 border-2 ${isToday ? 'border-amber-400' : 'border-sky-400'} text-t-main font-black`; statusLabel = `<span class="text-[8px] font-black text-sky-400 leading-none">완료</span>`; }
     }
-
-    html += `
-      <button onclick="onCalendarDateTap('${dateStr}')" class="h-14 rounded-xl ${cls} flex flex-col items-center justify-center active:scale-90 transition px-0.5">
-        <span class="text-xs leading-none">${d}</span>
-        ${statusLabel}
-        ${badgesHtml}
-      </button>
-    `;
+    html += `<button onclick="onCalendarDateTap('${dateStr}')" class="h-16 rounded-xl ${cls} flex flex-col items-center justify-center active:scale-90 transition px-0.5"><span class="text-xs leading-none">${d}</span>${actIconsHtml}${statusLabel}${badgesHtml}</button>`;
   }
   document.getElementById('calendarGrid').innerHTML = html;
-
   const entries = Object.entries(dObj.schedules || {}).sort((a, b) => a[0].localeCompare(b[0]));
-  document.getElementById('upcomingScheduleList').innerHTML = entries.length === 0
-    ? `<p class="text-[11px] text-t-muted text-center">날짜를 탭해 스키장 출격 일정을 등록하세요.</p>`
-    : entries.map(([dt, info]) => {
-        const stBadge = info.status === 'confirmed'
-          ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-black">확정</span>'
-          : info.status === 'done'
-          ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-400 text-[10px] font-black">완료</span>'
-          : '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 text-[10px] font-black">예정</span>';
-        const kidsList = info.kids || [];
-        const whoHtml = kidsList.length === 0
-          ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-black bg-sky-500 text-slate-950">아빠 단독</span>`
-          : `<span class="text-[10px] text-t-muted">아빠+</span>` + kidsList.map(kId => {
-              const km = kidsMeta.find(x => x.id === kId);
-              const shortTxt = km ? km.short : (kId.length > 1 ? kId[kId.length - 1] : kId);
-              const bCls = km ? km.badgeCls : 'bg-indigo-500 text-white';
-              return `<span class="px-1.5 py-0.5 rounded text-[10px] font-black ${bCls}">${shortTxt}</span>`;
-            }).join(' ');
-        const timeBadge = (info.departTime || info.arriveHomeTime)
-          ? `<span class="text-[10px] text-t-muted ml-1">(${info.departTime || '--:--'}→${info.arriveHomeTime || '--:--'})</span>`
-          : '';
-        return `
-          <div onclick="onCalendarDateTap('${dt}')" class="flex items-center justify-between text-xs sub-box px-3 py-2 rounded-xl cursor-pointer active:scale-98">
-            <div class="flex flex-wrap items-center gap-1.5">
-              ${stBadge}
-              <span class="font-bold text-t-main">${dt}</span>
-              ${whoHtml}
-              ${timeBadge}
-            </div>
-            <span class="text-[11px] text-t-accent underline shrink-0">수정</span>
-          </div>
-        `;
-      }).join('');
+  document.getElementById('upcomingScheduleList').innerHTML = entries.length === 0 ? `<p class="text-[11px] text-t-muted text-center">날짜를 탭해 리조트 통합 출격 일정을 등록하세요.</p>` : entries.map(([dt, info]) => {
+    const stBadge = info.status === 'confirmed' ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-black">확정</span>' : (info.status === 'done' ? '<span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-400 text-[10px] font-black">완료</span>' : '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 text-[10px] font-black">예정</span>');
+    const acts = (Array.isArray(info.activities) && info.activities.length) ? info.activities : ['ski'];
+    const actBadge = acts.map(a => `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded border ${getActivityMeta(a).badgeCls}">${getActivityMeta(a).icon}${getActivityMeta(a).short}</span>`).join('');
+    const kidsList = info.kids || [], whoHtml = kidsList.length === 0 ? `<span class="px-1.5 py-0.5 rounded text-[10px] font-black bg-sky-500 text-slate-950">아빠 단독</span>` : `<span class="text-[10px] text-t-muted">아빠+</span>` + kidsList.map(kId => { const km = kidsMeta.find(x => x.id === kId); return `<span class="px-1.5 py-0.5 rounded text-[10px] font-black ${km ? km.badgeCls : 'bg-indigo-500 text-white'}">${km ? km.short : kId[kId.length - 1]}</span>`; }).join(' ');
+    return `<div onclick="onCalendarDateTap('${dt}')" class="flex items-center justify-between text-xs sub-box px-3 py-2 rounded-xl cursor-pointer active:scale-98"><div class="flex flex-wrap items-center gap-1">${stBadge}<span class="font-bold text-t-main">${dt}</span>${actBadge}${whoHtml}</div><span class="text-[11px] text-t-accent underline shrink-0">수정</span></div>`;
+  }).join('');
 }
 
 function renderGearSpecs() {
-  document.getElementById('gearSpecListBox').innerHTML = state.gearSpecs.map(g => `
-    <div class="p-3 rounded-xl sub-box space-y-1">
-      <div class="flex items-center justify-between">
-        <span class="text-xs font-black px-2 py-0.5 rounded border ${g.badgeColor}">${g.member}</span>
-        <span class="text-[11px] font-black text-t-accent">부츠: ${g.boot}</span>
-      </div>
-      <p class="text-xs font-bold text-t-main">🎿 플레이트: ${g.ski}</p>
-      <p class="text-[11px] text-t-sub">🧥 의류·헬멧: ${g.wear}</p>
-      <p class="text-[11px] text-t-muted">🧤 장갑·방한: ${g.etc}</p>
-    </div>
-  `).join('');
+  document.getElementById('gearSpecListBox').innerHTML = state.gearSpecs.map(g => `<div class="p-3 rounded-xl sub-box space-y-1"><div class="flex items-center justify-between"><span class="text-xs font-black px-2 py-0.5 rounded border ${g.badgeColor}">${g.member}</span><span class="text-[11px] font-black text-t-accent">부츠: ${g.boot}</span></div><p class="text-xs font-bold text-t-main">🎿 플레이트: ${g.ski}</p><p class="text-[11px] text-t-sub">🧥 의류·헬멧: ${g.wear}</p><p class="text-[11px] text-t-muted">🧤 장갑·방한: ${g.etc}</p></div>`).join('');
 }
 
-// =========================================================================
-// 12. TAB 3: 혜택 스탬프 + 실주유 연비 역산기 + 일별/월별 상세 내역 팝업
-// =========================================================================
-const THEME_STYLES = {
-  amber: { tag: 'text-amber-400', count: 'text-amber-400', active: 'bg-amber-500 border-amber-300 text-slate-950 shadow-md' },
-  sky: { tag: 'text-sky-400', count: 'text-sky-400', active: 'bg-sky-500 border-sky-300 text-slate-950 shadow-md' },
-  indigo: { tag: 'text-indigo-400', count: 'text-indigo-400', active: 'bg-indigo-500 border-indigo-300 text-white shadow-md' },
-  rose: { tag: 'text-rose-400', count: 'text-rose-400', active: 'bg-rose-500 border-rose-300 text-white shadow-md' }
-};
-
+const THEME_STYLES = { amber: { tag: 'text-amber-400', count: 'text-amber-400', active: 'bg-amber-500 border-amber-300 text-slate-950 shadow-md' }, sky: { tag: 'text-sky-400', count: 'text-sky-400', active: 'bg-sky-500 border-sky-300 text-slate-950 shadow-md' }, indigo: { tag: 'text-indigo-400', count: 'text-indigo-400', active: 'bg-indigo-500 border-indigo-300 text-white shadow-md' }, rose: { tag: 'text-rose-400', count: 'text-rose-400', active: 'bg-rose-500 border-rose-300 text-white shadow-md' } };
 function toggleDynamicStamp(benId, idx) {
   if (viewingArchiveIndex !== null) return showToast('과거 시즌 열람 중입니다.');
-  const item = state.benefitList.find(b => b.id === benId);
-  if (!item) return;
+  const item = state.benefitList.find(b => b.id === benId); if (!item) return;
   if (idx < item.used) { item.used = Math.max(0, item.used - 1); showToast('혜택 사용을 1회 복구했습니다.'); }
   else { item.used = Math.min(item.total, item.used + 1); showToast('혜택 1회 사용 체크되었습니다.'); }
-  saveState();
-  renderBenefits();
+  saveState(); renderBenefits();
 }
-
 function openAddBenefitModal() { document.getElementById('addBenefitModal').classList.remove('hidden'); }
 function closeAddBenefitModal() { document.getElementById('addBenefitModal').classList.add('hidden'); }
-
 function confirmAddBenefitCard() {
-  const tag = document.getElementById('newBenTag').value.trim() || '시즌패스 추가 혜택';
-  const title = document.getElementById('newBenTitle').value.trim();
-  const hours = document.getElementById('newBenHours').value.trim() || '운영시간 내';
-  const total = Math.max(1, Math.min(30, Number(document.getElementById('newBenTotal').value) || 5));
-  const unit = document.getElementById('newBenUnit').value.trim() || '매';
-  const icon = document.getElementById('newBenIcon').value || 'ticket';
+  const tag = document.getElementById('newBenTag').value.trim() || '시즌패스 추가 혜택', title = document.getElementById('newBenTitle').value.trim(), hours = document.getElementById('newBenHours').value.trim() || '운영시간 내';
+  const total = Math.max(1, Math.min(30, Number(document.getElementById('newBenTotal').value) || 5)), unit = document.getElementById('newBenUnit').value.trim() || '매', icon = document.getElementById('newBenIcon').value || 'ticket';
   if (!title) return showToast('혜택 이름을 입력해 주세요.');
   state.benefitList.push({ id: 'ben_' + Date.now(), tag, title, hours, total, used: 0, unit, icon, theme: 'sky', locked: false });
-  document.getElementById('newBenTag').value = '';
-  document.getElementById('newBenTitle').value = '';
-  document.getElementById('newBenHours').value = '';
-  saveState();
-  closeAddBenefitModal();
-  renderBenefits();
-  showToast('새 시즌패스 혜택 스탬프가 추가되었습니다.');
+  document.getElementById('newBenTag').value = ''; document.getElementById('newBenTitle').value = ''; document.getElementById('newBenHours').value = '';
+  saveState(); closeAddBenefitModal(); renderBenefits(); showToast('새 시즌패스 혜택 스탬프가 추가되었습니다.');
 }
-
-function removeCustomBenefit(benId) {
-  state.benefitList = state.benefitList.filter(b => b.id !== benId);
-  saveState();
-  renderBenefits();
-}
-
-function adjustUnlimitedBenefit(key, delta) {
-  if (viewingArchiveIndex !== null) return;
-  const b = state.unlimitedBenefits[key];
-  b.used = Math.max(0, (b.used || 0) + delta);
-  saveState();
-  renderBenefits();
-}
-
+function removeCustomBenefit(benId) { state.benefitList = state.benefitList.filter(b => b.id !== benId); saveState(); renderBenefits(); }
+function adjustUnlimitedBenefit(key, delta) { if (viewingArchiveIndex !== null) return; const b = state.unlimitedBenefits[key]; b.used = Math.max(0, (b.used || 0) + delta); saveState(); renderBenefits(); }
 function renderBenefits() {
   const dObj = getActiveData();
-  const container = document.getElementById('dynamicBenefitsContainer');
-  container.innerHTML = (dObj.benefitList || []).map(b => {
-    const st = THEME_STYLES[b.theme] || THEME_STYLES.sky;
-    const remain = b.total - b.used;
+  document.getElementById('dynamicBenefitsContainer').innerHTML = (dObj.benefitList || []).map(b => {
+    const st = THEME_STYLES[b.theme] || THEME_STYLES.sky, remain = b.total - b.used;
     let buttonsHtml = '';
-    for (let i = 0; i < b.total; i++) {
-      const isUsed = i < b.used;
-      buttonsHtml += `
-        <button onclick="toggleDynamicStamp('${b.id}', ${i})" class="h-12 w-full rounded-xl border flex flex-col items-center justify-center transition active:scale-90 ${
-          isUsed ? st.active : 'input-box text-t-muted'
-        }">
-          <i data-lucide="${b.icon}" class="w-5 h-5"></i>
-          <span class="text-[9px] font-black mt-0.5">${isUsed ? '사용' : i + 1}</span>
-        </button>
-      `;
-    }
-    return `
-      <div class="p-3 rounded-xl sub-box">
-        <div class="flex items-start justify-between mb-2 gap-1.5">
-          <div class="min-w-0">
-            <span class="text-[10px] font-black ${st.tag} block truncate">${b.tag}</span>
-            <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
-              <h3 class="text-xs font-black text-t-main">${b.title}</h3>
-              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded input-box text-t-sub">⏰ ${b.hours || '운영시간 내'}</span>
-            </div>
-          </div>
-          <div class="flex items-center space-x-1.5 shrink-0">
-            <span class="text-xs font-black ${st.count}">잔여 ${remain}/${b.total}${b.unit}</span>
-            ${!b.locked ? `<button onclick="removeCustomBenefit('${b.id}')" class="text-[10px] text-t-muted hover:text-rose-400 px-1">✕</button>` : ''}
-          </div>
-        </div>
-        <div class="grid grid-cols-5 gap-2">${buttonsHtml}</div>
-      </div>
-    `;
+    for (let i = 0; i < b.total; i++) { const isUsed = i < b.used; buttonsHtml += `<button onclick="toggleDynamicStamp('${b.id}', ${i})" class="h-12 w-full rounded-xl border flex flex-col items-center justify-center transition active:scale-90 ${isUsed ? st.active : 'input-box text-t-muted'}"><i data-lucide="${b.icon}" class="w-5 h-5"></i><span class="text-[9px] font-black mt-0.5">${isUsed ? '사용' : i + 1}</span></button>`; }
+    return `<div class="p-3 rounded-xl sub-box"><div class="flex items-start justify-between mb-2 gap-1.5"><div class="min-w-0"><span class="text-[10px] font-black ${st.tag} block truncate">${b.tag}</span><div class="flex flex-wrap items-center gap-1.5 mt-0.5"><h3 class="text-xs font-black text-t-main">${b.title}</h3><span class="text-[10px] font-bold px-1.5 py-0.5 rounded input-box text-t-sub">⏰ ${b.hours || '운영시간 내'}</span></div></div><div class="flex items-center space-x-1.5 shrink-0"><span class="text-xs font-black ${st.count}">잔여 ${remain}/${b.total}${b.unit}</span>${!b.locked ? `<button onclick="removeCustomBenefit('${b.id}')" class="text-[10px] text-t-muted hover:text-rose-400 px-1">✕</button>` : ''}</div></div><div class="grid grid-cols-5 gap-2">${buttonsHtml}</div></div>`;
   }).join('');
-
   const unlim = dObj.unlimitedBenefits || { oceanworld: { used: 0 }, cablecar: { used: 0 } };
   document.getElementById('count-oceanworld').textContent = `누적 ${unlim.oceanworld.used}회 이용`;
   document.getElementById('count-cablecar').textContent = `누적 ${unlim.cablecar.used}회 이용`;
   lucide.createIcons();
 }
 
-function addNextSeasonMemo() {
-  const input = document.getElementById('nextSeasonMemoInput');
-  const text = input.value.trim();
-  if (!text) return;
-  state.nextSeasonMemos.unshift({ id: 'memo_' + Date.now(), text, done: false });
-  input.value = '';
-  saveState();
-  renderNextSeasonMemos();
-  showToast('다음 시즌 대비 메모에 저장되었습니다.');
-}
-
-function toggleNextSeasonMemo(id) {
-  const m = state.nextSeasonMemos.find(x => x.id === id);
-  if (m) { m.done = !m.done; saveState(); renderNextSeasonMemos(); }
-}
-
-function deleteNextSeasonMemo(id) {
-  state.nextSeasonMemos = state.nextSeasonMemos.filter(x => x.id !== id);
-  saveState();
-  renderNextSeasonMemos();
-}
-
+function addNextSeasonMemo() { const input = document.getElementById('nextSeasonMemoInput'), text = input.value.trim(); if (!text) return; state.nextSeasonMemos.unshift({ id: 'memo_' + Date.now(), text, done: false }); input.value = ''; saveState(); renderNextSeasonMemos(); showToast('다음 시즌 대비 메모에 저장되었습니다.'); }
+function toggleNextSeasonMemo(id) { const m = state.nextSeasonMemos.find(x => x.id === id); if (m) { m.done = !m.done; saveState(); renderNextSeasonMemos(); } }
+function deleteNextSeasonMemo(id) { state.nextSeasonMemos = state.nextSeasonMemos.filter(x => x.id !== id); saveState(); renderNextSeasonMemos(); }
 function renderNextSeasonMemos() {
   const box = document.getElementById('nextSeasonMemoList');
-  if (state.nextSeasonMemos.length === 0) {
-    box.innerHTML = `<p class="text-[11px] text-t-muted text-center py-2">내년 시즌권 구매 시 기억할 내용을 메모해 두세요.</p>`;
-    return;
-  }
-  box.innerHTML = state.nextSeasonMemos.map(m => `
-    <div class="flex items-center justify-between text-xs sub-box px-3 py-2 rounded-xl">
-      <button onclick="toggleNextSeasonMemo('${m.id}')" class="flex-1 text-left pr-2 ${m.done ? 'line-through text-t-muted' : 'text-t-main font-semibold'}">
-        • ${m.text}
-      </button>
-      <button onclick="deleteNextSeasonMemo('${m.id}')" class="text-t-muted hover:text-rose-400 text-xs shrink-0">✕</button>
-    </div>
-  `).join('');
+  box.innerHTML = state.nextSeasonMemos.length === 0 ? `<p class="text-[11px] text-t-muted text-center py-2">내년 시즌권 구매 시 기억할 내용을 메모해 두세요.</p>` : state.nextSeasonMemos.map(m => `<div class="flex items-center justify-between text-xs sub-box px-3 py-2 rounded-xl"><button onclick="toggleNextSeasonMemo('${m.id}')" class="flex-1 text-left pr-2 ${m.done ? 'line-through text-t-muted' : 'text-t-main font-semibold'}">• ${m.text}</button><button onclick="deleteNextSeasonMemo('${m.id}')" class="text-t-muted hover:text-rose-400 text-xs shrink-0">✕</button></div>`).join('');
 }
 
-function editRoundTripKm() {
-  const v = prompt('수원 자택 ↔ 스키장 왕복 거리(km)를 입력하세요:', state.roundTripKm);
-  if (v && !isNaN(Number(v))) { state.roundTripKm = Number(v); saveState(); renderBudget(); }
-}
-
-function editSeasonBudget() {
-  const v = prompt('시즌 목표 총 예산(원)을 입력하세요:', state.seasonBudget);
-  if (v && !isNaN(Number(v))) { state.seasonBudget = Number(v); saveState(); renderBudget(); }
-}
-
-function toggleFuelCalcPanel() {
-  const el = document.getElementById('fuelCalcPanel');
-  if (el) {
-    el.classList.toggle('hidden');
-    previewReverseFuelEff();
-  }
-}
-
+function editRoundTripKm() { const v = prompt('수원 자택 ↔ 리조트 왕복 거리(km)를 입력하세요:', state.roundTripKm); if (v && !isNaN(Number(v))) { state.roundTripKm = Number(v); saveState(); renderBudget(); } }
+function editSeasonBudget() { const v = prompt('시즌 목표 총 예산(원)을 입력하세요:', state.seasonBudget); if (v && !isNaN(Number(v))) { state.seasonBudget = Number(v); saveState(); renderBudget(); } }
+function toggleFuelCalcPanel() { const el = document.getElementById('fuelCalcPanel'); if (el) { el.classList.toggle('hidden'); previewReverseFuelEff(); } }
 function previewReverseFuelEff() {
-  const amt = Number(document.getElementById('fcAmount')?.value) || 70000;
-  const price = Number(document.getElementById('fcPrice')?.value) || 1819;
-  const driven = Number(document.getElementById('fcDrivenKm')?.value) || 360;
-  const rBefore = Number(document.getElementById('fcRangeBefore')?.value) || 0;
-  const rAfter = Number(document.getElementById('fcRangeAfter')?.value) || 0;
-
-  const liters = amt / price;
-  const effectiveKm = driven + (rAfter - rBefore);
-  const eff = liters > 0 ? Math.max(1, Math.round((effectiveKm / liters) * 100) / 100) : 15.25;
-  const roundKm = Number(state.roundTripKm) || 220;
-  const oneTripFuel = Math.round((roundKm / eff) * price / 10) * 10;
-
-  const resEl = document.getElementById('fcPreviewResult');
-  if (resEl) {
-    resEl.textContent = `역산 연비: ${eff} km/L (왕복 ${oneTripFuel.toLocaleString()}원)`;
-    resEl.dataset.eff = String(eff);
-    resEl.dataset.price = String(price);
-  }
+  const amt = Number(document.getElementById('fcAmount')?.value) || 70000, price = Number(document.getElementById('fcPrice')?.value) || 1819, driven = Number(document.getElementById('fcDrivenKm')?.value) || 360, rBefore = Number(document.getElementById('fcRangeBefore')?.value) || 0, rAfter = Number(document.getElementById('fcRangeAfter')?.value) || 0;
+  const liters = amt / price, effectiveKm = driven + (rAfter - rBefore), eff = liters > 0 ? Math.max(1, Math.round((effectiveKm / liters) * 100) / 100) : 15.25;
+  const oneTripFuel = Math.round(((Number(state.roundTripKm) || 220) / eff) * price / 10) * 10;
+  const resEl = document.getElementById('fcPreviewResult'); if (resEl) { resEl.textContent = `역산 연비: ${eff} km/L (왕복 ${oneTripFuel.toLocaleString()}원)`; resEl.dataset.eff = String(eff); resEl.dataset.price = String(price); }
 }
-
-function applyReversedFuelStats() {
-  previewReverseFuelEff();
-  const resEl = document.getElementById('fcPreviewResult');
-  const eff = Number(resEl?.dataset.eff) || 15.25;
-  const price = Number(resEl?.dataset.price) || 1819;
-  state.vehicleInfo.fuelEfficiency = eff;
-  state.vehicleInfo.fuelPricePerLiter = price;
-  saveState();
-  renderBudget();
-  showToast(`✅ 실측 연비 ${eff}km/L · 단가 ${price.toLocaleString()}원/L로 반영되었습니다!`);
-}
-
-function calcOneTripFuelCost() {
-  const resort = getCurrentResort();
-  const v = state.vehicleInfo;
-  const km = Number(state.roundTripKm) || resort.roundTripKm || 220;
-  const eff = Number(v.fuelEfficiency) || 15.25;
-  const price = Number(v.fuelPricePerLiter) || 1819;
-  return Math.round((km / eff) * price / 10) * 10;
-}
-
-function quickAddOneTripFuelOnly() {
-  if (viewingArchiveIndex !== null) return showToast('과거 시즌 열람 중입니다.');
-  const resort = getCurrentResort();
-  const fuelCost = calcOneTripFuelCost();
-  const date = document.getElementById('expDate').value || todayIsoGlobal;
-  const label = `${resort.shortName} 1회 왕복 유류비 (${state.vehicleInfo.fuelEfficiency}km/L)`;
-  state.expenses.unshift({
-    id: 'exp_' + Date.now(), date, category: '주유·통행료', item: label, amount: fuelCost
-  });
-  saveState();
-  renderBudget();
-  showToast(`⛽ ${label} (${fuelCost.toLocaleString()}원) 기록 완료!`);
-}
-
-function presetTollInputFocus() {
-  const resort = getCurrentResort();
-  document.getElementById('expCategory').value = '주유·통행료';
-  const itemInput = document.getElementById('expItem');
-  const amtInput = document.getElementById('expAmount');
-  itemInput.value = `${resort.shortName} 하이패스 통행료`;
-  amtInput.value = '';
-  amtInput.focus();
-  showToast('실제 청구된 하이패스 통행료 금액을 입력 후 [지출 저장하기]를 눌러주세요.');
-}
-
-function setExpenseViewMode(mode) {
-  state.expenseViewMode = mode;
-  ['ALL', 'DAILY', 'MONTHLY'].forEach(m => {
-    const btn = document.getElementById(`expView-${m}`);
-    if (!btn) return;
-    btn.className = m === mode
-      ? 'py-1.5 rounded-lg text-[11px] font-black bg-t-accent'
-      : 'py-1.5 rounded-lg text-[11px] font-bold sub-box text-t-sub';
-  });
-  renderBudget();
-}
-
+function applyReversedFuelStats() { previewReverseFuelEff(); const resEl = document.getElementById('fcPreviewResult'); state.vehicleInfo.fuelEfficiency = Number(resEl?.dataset.eff) || 15.25; state.vehicleInfo.fuelPricePerLiter = Number(resEl?.dataset.price) || 1819; saveState(); renderBudget(); showToast('✅ 실측 연비 및 단가가 반영되었습니다!'); }
+function calcOneTripFuelCost() { const resort = getCurrentResort(), v = state.vehicleInfo; return Math.round(((Number(state.roundTripKm) || resort.roundTripKm || 220) / (Number(v.fuelEfficiency) || 15.25)) * (Number(v.fuelPricePerLiter) || 1819) / 10) * 10; }
+function quickAddOneTripFuelOnly() { if (viewingArchiveIndex !== null) return showToast('과거 시즌 열람 중입니다.'); const resort = getCurrentResort(), fuelCost = calcOneTripFuelCost(), date = document.getElementById('expDate').value || todayIsoGlobal; state.expenses.unshift({ id: 'exp_' + Date.now(), date, category: '주유·통행료', item: `${resort.shortName} 1회 왕복 유류비`, amount: fuelCost }); saveState(); renderBudget(); showToast(`⛽ 1회 왕복 유류비 (${fuelCost.toLocaleString()}원) 기록 완료!`); }
+function presetTollInputFocus() { const resort = getCurrentResort(); document.getElementById('expCategory').value = '주유·통행료'; document.getElementById('expItem').value = `${resort.shortName} 하이패스 통행료`; document.getElementById('expAmount').value = ''; document.getElementById('expAmount').focus(); }
+function setExpenseViewMode(mode) { state.expenseViewMode = mode; ['ALL', 'DAILY', 'MONTHLY'].forEach(m => { const btn = document.getElementById(`expView-${m}`); if (btn) btn.className = m === mode ? 'py-1.5 rounded-lg text-[11px] font-black bg-t-accent' : 'py-1.5 rounded-lg text-[11px] font-bold sub-box text-t-sub'; }); renderBudget(); }
 function addExpenseRecord() {
   if (viewingArchiveIndex !== null) return showToast('과거 시즌 열람 중입니다.');
-  const date = document.getElementById('expDate').value || todayIsoGlobal;
-  const category = document.getElementById('expCategory').value;
-  const item = document.getElementById('expItem').value.trim();
-  const amount = Number(document.getElementById('expAmount').value);
+  const date = document.getElementById('expDate').value || todayIsoGlobal, category = document.getElementById('expCategory').value, item = document.getElementById('expItem').value.trim(), amount = Number(document.getElementById('expAmount').value);
   if (!item || !amount) return showToast('내역과 금액을 입력해 주세요.');
-  state.expenses.unshift({ id: 'exp_' + Date.now(), date, category, item, amount });
-  state.expenses.sort((a, b) => b.date.localeCompare(a.date));
-  document.getElementById('expItem').value = '';
-  document.getElementById('expAmount').value = '';
-  saveState();
-  renderBudget();
-  showToast('가계부에 저장되었습니다.');
+  state.expenses.unshift({ id: 'exp_' + Date.now(), date, category, item, amount }); state.expenses.sort((a, b) => b.date.localeCompare(a.date));
+  document.getElementById('expItem').value = ''; document.getElementById('expAmount').value = ''; saveState(); renderBudget(); showToast('가계부에 저장되었습니다.');
 }
-
-function deleteExpenseRecord(id) {
-  if (viewingArchiveIndex !== null) return;
-  state.expenses = state.expenses.filter(e => e.id !== id);
-  saveState();
-  renderBudget();
-}
+function deleteExpenseRecord(id) { if (viewingArchiveIndex !== null) return; state.expenses = state.expenses.filter(e => e.id !== id); saveState(); renderBudget(); }
 
 let activeExpDetailFilter = null;
-
-function openExpenseDetailModal(mode, key) {
-  activeExpDetailFilter = { mode, key };
-  renderExpenseDetailModalContent();
-  document.getElementById('expenseDetailModal').classList.remove('hidden');
-}
-
-function closeExpenseDetailModal() {
-  activeExpDetailFilter = null;
-  document.getElementById('expenseDetailModal').classList.add('hidden');
-}
-
-function deleteExpenseFromDetailPopup(id) {
-  if (viewingArchiveIndex !== null) return;
-  deleteExpenseRecord(id);
-  renderExpenseDetailModalContent();
-  showToast('해당 지출 항목이 삭제되었습니다.');
-}
-
+function openExpenseDetailModal(mode, key) { activeExpDetailFilter = { mode, key }; renderExpenseDetailModalContent(); document.getElementById('expenseDetailModal').classList.remove('hidden'); }
+function closeExpenseDetailModal() { activeExpDetailFilter = null; document.getElementById('expenseDetailModal').classList.add('hidden'); }
+function deleteExpenseFromDetailPopup(id) { if (viewingArchiveIndex !== null) return; deleteExpenseRecord(id); renderExpenseDetailModalContent(); showToast('해당 지출 항목이 삭제되었습니다.'); }
 function renderExpenseDetailModalContent() {
   if (!activeExpDetailFilter) return;
-  const { mode, key } = activeExpDetailFilter;
-  const dObj = getActiveData();
-  const all = dObj.expenses || [];
-
-  const matched = mode === 'DAILY'
-    ? all.filter(e => e.date === key)
-    : all.filter(e => (e.date || '').startsWith(key));
-
-  if (matched.length === 0) {
-    closeExpenseDetailModal();
-    return;
-  }
-
+  const { mode, key } = activeExpDetailFilter, all = getActiveData().expenses || [];
+  const matched = mode === 'DAILY' ? all.filter(e => e.date === key) : all.filter(e => (e.date || '').startsWith(key));
+  if (matched.length === 0) return closeExpenseDetailModal();
   const sum = matched.reduce((acc, cur) => acc + (Number(cur.amount) || 0), 0);
-  document.getElementById('expDetailTitle').textContent = mode === 'DAILY'
-    ? `📅 ${key} 일별 상세 지출`
-    : `🗓️ ${key.replace('-', '년 ')}월 상세 지출`;
+  document.getElementById('expDetailTitle').textContent = mode === 'DAILY' ? `📅 ${key} 일별 상세 지출` : `🗓️ ${key.replace('-', '년 ')}월 상세 지출`;
   document.getElementById('expDetailSub').textContent = `총 ${matched.length}건 · 합계 ${sum.toLocaleString()}원`;
-
   const catBox = document.getElementById('expDetailCatSummary');
   if (mode === 'MONTHLY') {
-    const catMap = {};
-    matched.forEach(e => {
-      catMap[e.category] = (catMap[e.category] || 0) + (Number(e.amount) || 0);
-    });
-    catBox.innerHTML = Object.entries(catMap).map(([cat, amt]) => `
-      <span class="text-[10px] font-bold px-2 py-0.5 rounded input-box text-t-sub">
-        ${cat}: <strong class="text-emerald-400">${amt.toLocaleString()}원</strong>
-      </span>
-    `).join('');
-  } else {
-    catBox.innerHTML = '';
-  }
-
-  document.getElementById('expDetailList').innerHTML = matched.map(e => `
-    <div class="flex items-center justify-between text-xs sub-box px-3 py-2.5 rounded-xl">
-      <div class="min-w-0 pr-2">
-        <div class="flex items-center space-x-1.5">
-          <span class="text-[10px] font-bold text-emerald-400 bg-emerald-500/15 px-1.5 py-0.5 rounded">${e.category}</span>
-          ${mode === 'MONTHLY' ? `<span class="text-[10px] text-t-muted">${e.date}</span>` : ''}
-        </div>
-        <span class="font-bold text-t-main block mt-0.5 truncate">${e.item}</span>
-      </div>
-      <div class="flex items-center space-x-2 shrink-0">
-        <span class="font-black text-t-accent">${Number(e.amount).toLocaleString()}원</span>
-        <button type="button" onclick="deleteExpenseFromDetailPopup('${e.id}')" class="w-6 h-6 rounded-lg bg-rose-500/20 text-rose-400 font-black text-xs flex items-center justify-center">✕</button>
-      </div>
-    </div>
-  `).join('');
+    const catMap = {}; matched.forEach(e => { catMap[e.category] = (catMap[e.category] || 0) + (Number(e.amount) || 0); });
+    catBox.innerHTML = Object.entries(catMap).map(([cat, amt]) => `<span class="text-[10px] font-bold px-2 py-0.5 rounded input-box text-t-sub">${cat}: <strong class="text-emerald-400">${amt.toLocaleString()}원</strong></span>`).join('');
+  } else catBox.innerHTML = '';
+  document.getElementById('expDetailList').innerHTML = matched.map(e => `<div class="flex items-center justify-between text-xs sub-box px-3 py-2.5 rounded-xl"><div class="min-w-0 pr-2"><div class="flex items-center space-x-1.5"><span class="text-[10px] font-bold text-emerald-400 bg-emerald-500/15 px-1.5 py-0.5 rounded">${e.category}</span>${mode === 'MONTHLY' ? `<span class="text-[10px] text-t-muted">${e.date}</span>` : ''}</div><span class="font-bold text-t-main block mt-0.5 truncate">${e.item}</span></div><div class="flex items-center space-x-2 shrink-0"><span class="font-black text-t-accent">${Number(e.amount).toLocaleString()}원</span><button type="button" onclick="deleteExpenseFromDetailPopup('${e.id}')" class="w-6 h-6 rounded-lg bg-rose-500/20 text-rose-400 font-black text-xs flex items-center justify-center">✕</button></div></div>`).join('');
 }
 
 function renderBudget() {
-  const dObj = getActiveData();
-  const resort = getCurrentResort();
+  const dObj = getActiveData(), resort = getCurrentResort();
   document.getElementById('kmRouteTitle').textContent = `🚗 수원 ↔ ${resort.shortName} 왕복 거리 적립`;
-
-  const doneDates = getCompletedVisitDatesForMember(dObj, 'ALL');
-  const tripCount = doneDates.size;
-  const roundKm = Number(dObj.roundTripKm) || 220;
-  const totalKm = tripCount * roundKm;
-
-  document.getElementById('roundTripKmText').textContent = `${roundKm} km`;
-  document.getElementById('tripCountForKmText').textContent = `${tripCount} 회`;
-  document.getElementById('totalAccumulatedKmText').textContent = `${totalKm.toLocaleString()} km`;
-
-  const fuelOneTrip = calcOneTripFuelCost();
-  document.getElementById('fuelTollCalcInfo').textContent =
-    `연비 ${state.vehicleInfo.fuelEfficiency}km/L · ${state.vehicleInfo.fuelPricePerLiter.toLocaleString()}원/L ➔ 1회 왕복 유류비 약 ${fuelOneTrip.toLocaleString()}원`;
-
-  const expenses = dObj.expenses || [];
-  const varSum = expenses.reduce((s, x) => s + x.amount, 0);
-  const preFixed = Number(dObj.preSeasonFixedSpend) || 0;
-  const totalSpend = preFixed + varSum;
-  const budget = Number(dObj.seasonBudget) || 3000000;
-  const remain = budget - totalSpend;
-  const pct = Math.min(100, Math.round((totalSpend / budget) * 100));
-
+  const tripCount = getCompletedVisitDatesForMember(dObj, 'ALL').size, roundKm = Number(dObj.roundTripKm) || 220, totalKm = tripCount * roundKm;
+  document.getElementById('roundTripKmText').textContent = `${roundKm} km`; document.getElementById('tripCountForKmText').textContent = `${tripCount} 회`; document.getElementById('totalAccumulatedKmText').textContent = `${totalKm.toLocaleString()} km`;
+  document.getElementById('fuelTollCalcInfo').textContent = `연비 ${state.vehicleInfo.fuelEfficiency}km/L · ${state.vehicleInfo.fuelPricePerLiter.toLocaleString()}원/L ➔ 1회 왕복 유류비 약 ${calcOneTripFuelCost().toLocaleString()}원`;
+  const expenses = dObj.expenses || [], varSum = expenses.reduce((s, x) => s + x.amount, 0), totalSpend = (Number(dObj.preSeasonFixedSpend) || 0) + varSum, budget = Number(dObj.seasonBudget) || 3000000;
   document.getElementById('budgetHeaderChip').textContent = `${totalKm}km · ${(totalSpend / 10000).toFixed(1)}만`;
   document.getElementById('totalSeasonSpendText').textContent = totalSpend.toLocaleString() + '원';
   document.getElementById('seasonBudgetTargetText').textContent = budget.toLocaleString() + '원';
-  document.getElementById('seasonBudgetRemainText').textContent = remain.toLocaleString() + '원';
-  document.getElementById('budgetProgressBar').style.width = `${pct}%`;
-
-  const viewMode = state.expenseViewMode || 'ALL';
-  const listContainer = document.getElementById('expenseListContainer');
-
-  if (expenses.length === 0) {
-    listContainer.innerHTML = `<p class="text-[11px] text-t-muted text-center py-2">기록된 현장 지출 내역이 없습니다.</p>`;
-    return;
-  }
-
+  document.getElementById('seasonBudgetRemainText').textContent = (budget - totalSpend).toLocaleString() + '원';
+  document.getElementById('budgetProgressBar').style.width = `${Math.min(100, Math.round((totalSpend / budget) * 100))}%`;
+  const viewMode = state.expenseViewMode || 'ALL', listContainer = document.getElementById('expenseListContainer');
+  if (expenses.length === 0) { listContainer.innerHTML = `<p class="text-[11px] text-t-muted text-center py-2">기록된 현장 지출 내역이 없습니다.</p>`; return; }
   if (viewMode === 'DAILY') {
-    const dailyMap = {};
-    expenses.forEach(e => {
-      const dt = e.date || '날짜미상';
-      if (!dailyMap[dt]) dailyMap[dt] = { total: 0, count: 0, items: [] };
-      dailyMap[dt].total += Number(e.amount) || 0;
-      dailyMap[dt].count += 1;
-      dailyMap[dt].items.push(e.item);
-    });
-    const sortedDays = Object.entries(dailyMap).sort((a, b) => b[0].localeCompare(a[0]));
-    listContainer.innerHTML = sortedDays.map(([dt, info]) => `
-      <div onclick="openExpenseDetailModal('DAILY', '${dt}')" class="flex items-center justify-between text-xs sub-box px-3 py-2.5 rounded-xl cursor-pointer hover:border-emerald-400 active:scale-98 transition">
-        <div class="min-w-0 pr-2">
-          <strong class="text-t-main block">📅 ${dt} (${info.count}건)</strong>
-          <span class="text-[10px] text-t-muted block truncate">${info.items.join(', ')}</span>
-        </div>
-        <div class="flex items-center space-x-1 shrink-0">
-          <span class="font-black text-emerald-400">${info.total.toLocaleString()}원</span>
-          <span class="text-t-muted text-xs">›</span>
-        </div>
-      </div>
-    `).join('');
+    const dailyMap = {}; expenses.forEach(e => { const dt = e.date || '날짜미상'; if (!dailyMap[dt]) dailyMap[dt] = { total: 0, count: 0, items: [] }; dailyMap[dt].total += Number(e.amount) || 0; dailyMap[dt].count += 1; dailyMap[dt].items.push(e.item); });
+    listContainer.innerHTML = Object.entries(dailyMap).sort((a, b) => b[0].localeCompare(a[0])).map(([dt, info]) => `<div onclick="openExpenseDetailModal('DAILY', '${dt}')" class="flex items-center justify-between text-xs sub-box px-3 py-2.5 rounded-xl cursor-pointer hover:border-emerald-400 active:scale-98 transition"><div class="min-w-0 pr-2"><strong class="text-t-main block">📅 ${dt} (${info.count}건)</strong><span class="text-[10px] text-t-muted block truncate">${info.items.join(', ')}</span></div><div class="flex items-center space-x-1 shrink-0"><span class="font-black text-emerald-400">${info.total.toLocaleString()}원</span><span class="text-t-muted text-xs">›</span></div></div>`).join('');
   } else if (viewMode === 'MONTHLY') {
-    const monthMap = {};
-    expenses.forEach(e => {
-      const ym = (e.date || '2026-11').slice(0, 7);
-      if (!monthMap[ym]) monthMap[ym] = { total: 0, count: 0 };
-      monthMap[ym].total += Number(e.amount) || 0;
-      monthMap[ym].count += 1;
-    });
-    const sortedMonths = Object.entries(monthMap).sort((a, b) => b[0].localeCompare(a[0]));
-    listContainer.innerHTML = sortedMonths.map(([ym, info]) => `
-      <div onclick="openExpenseDetailModal('MONTHLY', '${ym}')" class="flex items-center justify-between text-xs sub-box px-3 py-2.5 rounded-xl cursor-pointer hover:border-sky-400 active:scale-98 transition">
-        <div>
-          <strong class="text-t-main block">🗓️ ${ym.replace('-', '년 ')}월 합계</strong>
-          <span class="text-[10px] text-t-muted">총 ${info.count}건 지출 · 터치하여 상세보기</span>
-        </div>
-        <div class="flex items-center space-x-1 shrink-0">
-          <span class="text-sm font-black text-t-accent">${info.total.toLocaleString()}원</span>
-          <span class="text-t-muted text-xs">›</span>
-        </div>
-      </div>
-    `).join('');
+    const monthMap = {}; expenses.forEach(e => { const ym = (e.date || '2026-11').slice(0, 7); if (!monthMap[ym]) monthMap[ym] = { total: 0, count: 0 }; monthMap[ym].total += Number(e.amount) || 0; monthMap[ym].count += 1; });
+    listContainer.innerHTML = Object.entries(monthMap).sort((a, b) => b[0].localeCompare(a[0])).map(([ym, info]) => `<div onclick="openExpenseDetailModal('MONTHLY', '${ym}')" class="flex items-center justify-between text-xs sub-box px-3 py-2.5 rounded-xl cursor-pointer hover:border-sky-400 active:scale-98 transition"><div><strong class="text-t-main block">🗓️ ${ym.replace('-', '년 ')}월 합계</strong><span class="text-[10px] text-t-muted">총 ${info.count}건 지출 · 터치하여 상세보기</span></div><div class="flex items-center space-x-1 shrink-0"><span class="text-sm font-black text-t-accent">${info.total.toLocaleString()}원</span><span class="text-t-muted text-xs">›</span></div></div>`).join('');
   } else {
-    listContainer.innerHTML = expenses.map(e => `
-      <div class="flex items-center justify-between text-xs sub-box px-3 py-2 rounded-xl">
-        <div>
-          <span class="text-[10px] font-bold text-emerald-400 bg-emerald-500/15 px-1.5 py-0.5 rounded mr-1">${e.category}</span>
-          <span class="font-bold text-t-main">${e.item}</span>
-          <span class="block text-[10px] text-t-muted">${e.date}</span>
-        </div>
-        <div class="flex items-center space-x-2">
-          <span class="font-black text-t-sub">${e.amount.toLocaleString()}원</span>
-          <button onclick="deleteExpenseRecord('${e.id}')" class="text-t-muted hover:text-rose-400">✕</button>
-        </div>
-      </div>
-    `).join('');
+    listContainer.innerHTML = expenses.map(e => `<div class="flex items-center justify-between text-xs sub-box px-3 py-2 rounded-xl"><div><span class="text-[10px] font-bold text-emerald-400 bg-emerald-500/15 px-1.5 py-0.5 rounded mr-1">${e.category}</span><span class="font-bold text-t-main">${e.item}</span><span class="block text-[10px] text-t-muted">${e.date}</span></div><div class="flex items-center space-x-2"><span class="font-black text-t-sub">${e.amount.toLocaleString()}원</span><button onclick="deleteExpenseRecord('${e.id}')" class="text-t-muted hover:text-rose-400">✕</button></div></div>`).join('');
   }
 }
 
-// =========================================================================
-// 13. TAB 4: 성장·뱃지 (열정·노폴·1번엉덩방아 + 원터치 코스/뱃지)
-// =========================================================================
 const SHARED_BADGES_CATALOG = [
-  { id: 'v1', cat: 'SKILL', type: 'milestone', target: 1, icon: '🎿', title: '시즌 첫 출격', desc: '1회 방문 달성' },
-  { id: 'v3', cat: 'SKILL', type: 'milestone', target: 3, icon: '🔥', title: '열정 스키어', desc: '3회 방문 달성' },
-  { id: 'v5', cat: 'SKILL', type: 'milestone', target: 5, icon: '👑', title: '슬로프 단골왕', desc: '5회 방문 달성' },
-  { id: 'v10', cat: 'SKILL', type: 'milestone', target: 10, icon: '🥋', title: '스키고수', desc: '10번 방문 달성' },
-  { id: 'v15', cat: 'SKILL', type: 'milestone', target: 15, icon: '🐉', title: '스키전설', desc: '15번 방문 달성' },
-  { id: 'v20', cat: 'SKILL', type: 'milestone', target: 20, icon: '⚡', title: '스키 신', desc: '20번 방문 달성' },
-  { id: 's_beg', cat: 'SKILL', type: 'slope_count', keyword: '초급', icon: '🌱', title: '초급 코스완주', desc: '터치/일기 누적 · 5개 Lv↑' },
-  { id: 's_mid1', cat: 'SKILL', type: 'slope_count', keyword: '초중급', icon: '🌊', title: '초중급 코스완주', desc: '터치/일기 누적 · 5개 Lv↑' },
-  { id: 's_mid2', cat: 'SKILL', type: 'slope_count', keyword: '중급', icon: '🎷', title: '중급 코스완주', desc: '터치/일기 누적 · 5개 Lv↑' },
-  { id: 's_adv', cat: 'SKILL', type: 'slope_count', keyword: '상급', icon: '🚀', title: '상급 코스완주', desc: '터치/일기 누적 · 5개 Lv↑' }
+  { id: 'v1', cat: 'SKILL', type: 'milestone', target: 1, icon: '🎿', title: '시즌 첫 출격', desc: '1회 출격 달성' },
+  { id: 'v3', cat: 'SKILL', type: 'milestone', target: 3, icon: '🔥', title: '열정 라이더', desc: '3회 출격 달성' },
+  { id: 'v5', cat: 'SKILL', type: 'milestone', target: 5, icon: '👑', title: '리조트 단골왕', desc: '5회 출격 달성' },
+  { id: 'v10', cat: 'SKILL', type: 'milestone', target: 10, icon: '🥋', title: '스키고수', desc: '10번 출격 달성' },
+  { id: 'v15', cat: 'SKILL', type: 'milestone', target: 15, icon: '🐉', title: '스키전설', desc: '15번 출격 달성' },
+  { id: 'v20', cat: 'SKILL', type: 'milestone', target: 20, icon: '⚡', title: '스키 신', desc: '20번 출격 달성' },
+  { id: 's_beg', cat: 'SKILL', type: 'slope_count', keyword: '초급', icon: '🌱', title: '초급 코스완주', desc: '터치/기록 누적 · 5개 Lv↑' },
+  { id: 's_mid1', cat: 'SKILL', type: 'slope_count', keyword: '초중급', icon: '🌊', title: '초중급 코스완주', desc: '터치/기록 누적 · 5개 Lv↑' },
+  { id: 's_mid2', cat: 'SKILL', type: 'slope_count', keyword: '중급', icon: '🎷', title: '중급 코스완주', desc: '터치/기록 누적 · 5개 Lv↑' },
+  { id: 's_adv', cat: 'SKILL', type: 'slope_count', keyword: '상급', icon: '🚀', title: '상급 코스완주', desc: '터치/기록 누적 · 5개 Lv↑' }
+];
+
+const RESORT_ACTIVITY_BADGES = [
+  { id: 'r_ocean', cat: 'ACT', type: 'act_count', actId: 'ocean', icon: '🏊', title: '아쿠아 크루', desc: '오션월드 출격 · 5개 Lv↑' },
+  { id: 'r_jjimjil', cat: 'ACT', type: 'char_count', icon: '♨️', title: '찜질·피로회복 마스터', desc: '터치 적립 · 5개 Lv↑' },
+  { id: 'r_snowy', cat: 'ACT', type: 'act_count', actId: 'snowy', icon: '❄️', title: '스노위 설원 탐험가', desc: '스노위랜드 출격 · 5개 Lv↑' },
+  { id: 'r_cable', cat: 'ACT', type: 'act_count', actId: 'cable', icon: '🚡', title: '하늘길 산책가', desc: '케이블카 탑승 · 5개 Lv↑' },
+  { id: 'r_combo', cat: 'ACT', type: 'combo_count', icon: '🔥', title: '설원+물놀이 콤보', desc: '하루 2종 이상 콤보 출격' },
+  { id: 'r_allround', cat: 'ACT', type: 'allround_milestone', icon: '🏔️', title: '리조트 올인원 패밀리', desc: '3종 이상 액티비티 정복' }
 ];
 
 const COMMON_DAILY_CHALLENGE_BADGES = [
@@ -2400,36 +1145,12 @@ const COMMON_DAILY_CHALLENGE_BADGES = [
   { id: 'p_nofall', cat: 'CHAR', type: 'char_count', icon: '✨', title: '무결점 노폴(No-Fall)', desc: '터치 적립 · 5개마다 Lv↑' },
   { id: 'p_onefall', cat: 'CHAR', type: 'char_count', icon: '😅', title: '아깝다! 딱 1번 엉덩방아', desc: '터치 적립 · 5개마다 Lv↑' }
 ];
-
-const KID_CHAR_BADGES = [
-  ...COMMON_DAILY_CHALLENGE_BADGES,
-  { id: 'c1', cat: 'CHAR', type: 'char_count', icon: '🤝', title: '동생·형제 지킴이', desc: '터치 적립 · 5개마다 Lv↑' },
-  { id: 'c2', cat: 'CHAR', type: 'char_count', icon: '🎒', title: '장비 정리왕', desc: '터치 적립 · 5개마다 Lv↑' },
-  { id: 'c3', cat: 'CHAR', type: 'char_count', icon: '🛡️', title: '안전 수호천사', desc: '터치 적립 · 5개마다 Lv↑' },
-  { id: 'c4', cat: 'CHAR', type: 'char_count', icon: '🐧', title: '질서 모범생', desc: '터치 적립 · 5개마다 Lv↑' },
-  { id: 'c5', cat: 'CHAR', type: 'char_count', icon: '💪', title: '오뚝이 불굴왕', desc: '터치 적립 · 5개마다 Lv↑' },
-  { id: 'c6', cat: 'CHAR', type: 'char_count', icon: '📣', title: '가족 응원단장', desc: '터치 적립 · 5개마다 Lv↑' }
-];
-
-const DAD_CHAR_BADGES = [
-  ...COMMON_DAILY_CHALLENGE_BADGES,
-  { id: 'd1', cat: 'CHAR', type: 'char_count', icon: '🚗', title: '안전운전 베스트드라이버', desc: '터치 적립 · 5개마다 Lv↑' },
-  { id: 'd2', cat: 'CHAR', type: 'char_count', icon: '📸', title: '가족 전담 포토그래퍼', desc: '터치 적립 · 5개마다 Lv↑' },
-  { id: 'd3', cat: 'CHAR', type: 'char_count', icon: '🧰', title: '장비 케어 마스터', desc: '터치 적립 · 5개마다 Lv↑' },
-  { id: 'd4', cat: 'CHAR', type: 'char_count', icon: '🏂', title: '솔로 라이딩 정복자', desc: '터치 적립 · 5개마다 Lv↑' },
-  { id: 'd5', cat: 'CHAR', type: 'char_count', icon: '🔋', title: '강철 체력 캡틴', desc: '터치 적립 · 5개마다 Lv↑' },
-  { id: 'd6', cat: 'CHAR', type: 'char_count', icon: '🛡️', title: '가족 안전 지킴이', desc: '터치 적립 · 5개마다 Lv↑' }
-];
-
-function getBadgesForMember(member) {
-  const charList = member === '아빠' ? DAD_CHAR_BADGES : KID_CHAR_BADGES;
-  return [...SHARED_BADGES_CATALOG, ...charList];
-}
+const KID_CHAR_BADGES = [...COMMON_DAILY_CHALLENGE_BADGES, { id: 'c1', cat: 'CHAR', type: 'char_count', icon: '🤝', title: '동생·형제 지킴이', desc: '터치 적립 · 5개마다 Lv↑' }, { id: 'c2', cat: 'CHAR', type: 'char_count', icon: '🎒', title: '장비 정리왕', desc: '터치 적립 · 5개마다 Lv↑' }, { id: 'c3', cat: 'CHAR', type: 'char_count', icon: '🛡️', title: '안전 수호천사', desc: '터치 적립 · 5개마다 Lv↑' }, { id: 'c4', cat: 'CHAR', type: 'char_count', icon: '🐧', title: '질서 모범생', desc: '터치 적립 · 5개마다 Lv↑' }, { id: 'c5', cat: 'CHAR', type: 'char_count', icon: '💪', title: '오뚝이 불굴왕', desc: '터치 적립 · 5개마다 Lv↑' }, { id: 'c6', cat: 'CHAR', type: 'char_count', icon: '📣', title: '가족 응원단장', desc: '터치 적립 · 5개마다 Lv↑' }];
+const DAD_CHAR_BADGES = [...COMMON_DAILY_CHALLENGE_BADGES, { id: 'd1', cat: 'CHAR', type: 'char_count', icon: '🚗', title: '안전운전 베스트드라이버', desc: '터치 적립 · 5개마다 Lv↑' }, { id: 'd2', cat: 'CHAR', type: 'char_count', icon: '📸', title: '가족 전담 포토그래퍼', desc: '터치 적립 · 5개마다 Lv↑' }, { id: 'd3', cat: 'CHAR', type: 'char_count', icon: '🧰', title: '장비 케어 마스터', desc: '터치 적립 · 5개마다 Lv↑' }, { id: 'd4', cat: 'CHAR', type: 'char_count', icon: '🏂', title: '솔로 라이딩 정복자', desc: '터치 적립 · 5개마다 Lv↑' }, { id: 'd5', cat: 'CHAR', type: 'char_count', icon: '🔋', title: '강철 체력 캡틴', desc: '터치 적립 · 5개마다 Lv↑' }, { id: 'd6', cat: 'CHAR', type: 'char_count', icon: '🛡️', title: '가족 안전 지킴이', desc: '터치 적립 · 5개마다 Lv↑' }];
+function getBadgesForMember(member) { return [...SHARED_BADGES_CATALOG, ...RESORT_ACTIVITY_BADGES, ...(member === '아빠' ? DAD_CHAR_BADGES : KID_CHAR_BADGES)]; }
 
 function getBadgeLevelStyle(count) {
-  if (count <= 0) {
-    return { lv: 0, cardCls: 'sub-box opacity-45 grayscale', pillCls: 'bg-slate-700 text-slate-400', label: '미획득' };
-  }
+  if (count <= 0) return { lv: 0, cardCls: 'sub-box opacity-45 grayscale', pillCls: 'bg-slate-700 text-slate-400', label: '미획득' };
   const lv = Math.floor((count - 1) / 5) + 1;
   if (lv === 1) return { lv: 1, cardCls: 'bg-amber-500/15 border-amber-400/50', pillCls: 'bg-amber-500 text-slate-950', label: `Lv.1 (×${count})` };
   if (lv === 2) return { lv: 2, cardCls: 'bg-sky-500/20 border-sky-400/70 shadow-md shadow-sky-500/10', pillCls: 'bg-sky-400 text-slate-950', label: `Lv.2 (×${count})` };
@@ -2437,899 +1158,602 @@ function getBadgeLevelStyle(count) {
   return { lv, cardCls: 'bg-purple-500/25 border-purple-400 shadow-lg shadow-purple-500/25', pillCls: 'bg-gradient-to-r from-amber-400 to-purple-400 text-slate-950', label: `Lv.${lv} MAX (×${count})` };
 }
 
-function renderDiarySlopeChips() {
-  const resort = getCurrentResort();
-  document.getElementById('diarySlopeChips').innerHTML = resort.slopes.map(sl => `
-    <button type="button" onclick="toggleSlopeChip(this)" data-slope="${sl}" class="slope-chip px-2.5 py-1.5 rounded-lg text-[11px] font-bold input-box text-t-sub">${sl}</button>
-  `).join('');
+let selectedDiaryActivities = ['ski'];
+let diaryActivityHoursMap = { ski: 6 };
+
+function recalcDiaryActivityTimeSplit() {
+  const t1 = document.getElementById('diaryArriveTime')?.value || '10:30';
+  const t2 = document.getElementById('diaryDepartSkiTime')?.value || '16:30';
+  const totalH = calcHoursNumber(t1, t2);
+  const acts = selectedDiaryActivities.length ? selectedDiaryActivities : ['ski'];
+  const per = Math.round((totalH / acts.length) * 10) / 10;
+  diaryActivityHoursMap = {};
+  acts.forEach((a, idx) => {
+    if (idx === acts.length - 1) {
+      const prevSum = acts.slice(0, idx).reduce((s, k) => s + (diaryActivityHoursMap[k] || 0), 0);
+      diaryActivityHoursMap[a] = Math.max(0.5, Math.round((totalH - prevSum) * 10) / 10);
+    } else {
+      diaryActivityHoursMap[a] = per;
+    }
+  });
+  renderDiaryActivityHoursBox(totalH);
 }
 
-function renderDiaryMemberChips() {
-  const kidsMeta = getKidsMetaList();
-  const box = document.getElementById('diaryMembersChips');
+function toggleDiaryActivityChip(actId) {
+  const idx = selectedDiaryActivities.indexOf(actId);
+  if (idx >= 0) {
+    if (selectedDiaryActivities.length === 1) return showToast('최소 1개 이상의 활동을 선택해야 합니다.');
+    selectedDiaryActivities.splice(idx, 1);
+  } else {
+    selectedDiaryActivities.push(actId);
+  }
+  renderDiaryActivityChips();
+  recalcDiaryActivityTimeSplit();
+}
+
+function renderDiaryActivityChips() {
+  const box = document.getElementById('diaryActivityChips');
   if (!box) return;
-  box.innerHTML = kidsMeta.map(k => `
-    <button type="button" onclick="toggleDiaryMember(this)" data-kid="${k.id}" class="d-kid-chip touch-btn py-2 rounded-xl text-xs font-black bg-t-accent">${k.label} ✓</button>
-  `).join('');
+  box.innerHTML = ACTIVITY_TYPES.map(a => {
+    const active = selectedDiaryActivities.includes(a.id);
+    return `<button type="button" onclick="toggleDiaryActivityChip('${a.id}')" class="py-2 px-2 rounded-xl text-xs font-black border transition flex items-center justify-center space-x-1 ${active ? a.pillCls + ' border-white/40 shadow-sm' : 'input-box text-t-muted'}"><span>${a.icon}</span><span class="truncate">${a.label}</span></button>`;
+  }).join('');
+
+  const slopeSec = document.getElementById('diarySlopeSection');
+  if (slopeSec) {
+    if (selectedDiaryActivities.includes('ski')) slopeSec.classList.remove('hidden');
+    else slopeSec.classList.add('hidden');
+  }
 }
 
+function onDiaryActivityHourChange(actId, val) {
+  diaryActivityHoursMap[actId] = Math.max(0.5, Number(val) || 0.5);
+  const sum = selectedDiaryActivities.reduce((s, a) => s + (Number(diaryActivityHoursMap[a]) || 0), 0);
+  const hdr = document.getElementById('diaryHoursSumHeader');
+  if (hdr) hdr.textContent = `합계 ${Math.round(sum * 10) / 10}시간`;
+}
+
+function renderDiaryActivityHoursBox(totalH = null) {
+  const box = document.getElementById('diaryActivityHoursBox');
+  if (!box) return;
+  const computedSum = totalH !== null ? totalH : selectedDiaryActivities.reduce((s, a) => s + (Number(diaryActivityHoursMap[a]) || 0), 0);
+  box.innerHTML = `
+    <div class="flex items-center justify-between text-[10px] font-black text-t-accent pb-1">
+      <span>⏱️ 활동별 체류 시간 배분</span>
+      <span id="diaryHoursSumHeader" class="text-emerald-400">합계 ${Math.round(computedSum * 10) / 10}시간</span>
+    </div>` + selectedDiaryActivities.map(aId => {
+    const meta = getActivityMeta(aId);
+    const val = diaryActivityHoursMap[aId] ?? 4;
+    return `
+      <div class="flex items-center justify-between text-xs">
+        <span class="font-bold text-t-sub">${meta.icon} ${meta.label}</span>
+        <div class="flex items-center space-x-1">
+          <input type="number" step="0.5" min="0.5" max="24" value="${val}" onchange="onDiaryActivityHourChange('${aId}', this.value)" class="w-16 input-box rounded-lg px-2 py-1 text-right font-black text-t-accent" />
+          <span class="text-[11px] text-t-muted">시간</span>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+function renderDiarySlopeChips() { document.getElementById('diarySlopeChips').innerHTML = getCurrentResort().slopes.map(sl => `<button type="button" onclick="toggleSlopeChip(this)" data-slope="${sl}" class="slope-chip px-2.5 py-1.5 rounded-lg text-[11px] font-bold input-box text-t-sub">${sl}</button>`).join(''); }
+function renderDiaryMemberChips() { const box = document.getElementById('diaryMembersChips'); if (box) box.innerHTML = getKidsMetaList().map(k => `<button type="button" onclick="toggleDiaryMember(this)" data-kid="${k.id}" class="d-kid-chip touch-btn py-2 rounded-xl text-xs font-black bg-t-accent">${k.label} ✓</button>`).join(''); }
 function compressPhotoFile(file, maxW = 640) {
   return new Promise(resolve => {
     const reader = new FileReader();
-    reader.onload = ev => {
-      const img = new Image();
-      img.onload = () => {
-        let w = img.width, h = img.height;
-        if (w > maxW) { h = Math.round((h * maxW) / w); w = maxW; }
-        const canvas = document.createElement('canvas');
-        canvas.width = w; canvas.height = h;
-        canvas.getContext('2d').drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/jpeg', 0.65));
-      };
-      img.src = ev.target.result;
-    };
+    reader.onload = ev => { const img = new Image(); img.onload = () => { let w = img.width, h = img.height; if (w > maxW) { h = Math.round((h * maxW) / w); w = maxW; } const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h; canvas.getContext('2d').drawImage(img, 0, 0, w, h); resolve(canvas.toDataURL('image/jpeg', 0.65)); }; img.src = ev.target.result; };
     reader.readAsDataURL(file);
   });
 }
-
-async function handleDiaryPhotoUpload(e) {
-  const files = Array.from(e.target.files || []).slice(0, 3 - pendingDiaryPhotos.length);
-  for (const f of files) pendingDiaryPhotos.push(await compressPhotoFile(f, 680));
-  e.target.value = '';
-  renderPendingDiaryPhotos();
-}
-
+async function handleDiaryPhotoUpload(e) { const files = Array.from(e.target.files || []).slice(0, 3 - pendingDiaryPhotos.length); for (const f of files) pendingDiaryPhotos.push(await compressPhotoFile(f, 680)); e.target.value = ''; renderPendingDiaryPhotos(); }
 function removePendingPhoto(idx) { pendingDiaryPhotos.splice(idx, 1); renderPendingDiaryPhotos(); }
-
-function renderPendingDiaryPhotos() {
-  document.getElementById('diaryPhotoPreviewGrid').innerHTML = pendingDiaryPhotos.map((src, idx) => `
-    <div class="relative aspect-square rounded-lg overflow-hidden border border-slate-700">
-      <img src="${src}" class="w-full h-full object-cover" />
-      <button type="button" onclick="removePendingPhoto(${idx})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 text-white text-[10px] font-black flex items-center justify-center">✕</button>
-    </div>
-  `).join('');
-}
-
-function openLightboxPhoto(src) {
-  if (!src) return;
-  document.getElementById('lightboxImg').src = src;
-  document.getElementById('photoLightboxModal').classList.remove('hidden');
-}
+function renderPendingDiaryPhotos() { document.getElementById('diaryPhotoPreviewGrid').innerHTML = pendingDiaryPhotos.map((src, idx) => `<div class="relative aspect-square rounded-lg overflow-hidden border border-slate-700"><img src="${src}" class="w-full h-full object-cover" /><button type="button" onclick="removePendingPhoto(${idx})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 text-white text-[10px] font-black flex items-center justify-center">✕</button></div>`).join(''); }
+function openLightboxPhoto(src) { if (!src) return; document.getElementById('lightboxImg').src = src; document.getElementById('photoLightboxModal').classList.remove('hidden'); }
 
 function renderKidProfileTabsRow() {
-  const kidsMeta = getKidsMetaList();
-  const row = document.getElementById('kidProfileTabsRow');
-  if (!row) return;
-  const allTabs = [
-    { id: '아빠', label: '아빠' },
-    ...kidsMeta.map(k => ({ id: k.id, label: k.label }))
-  ];
-  row.innerHTML = allTabs.map(t => `
-    <button onclick="selectBadgeMember('${t.id}')" id="kidTab-${t.id}" class="kid-tab-btn touch-btn rounded-xl text-xs px-1 truncate ${
-      state.selectedBadgeMember === t.id ? 'font-black bg-t-accent' : 'font-bold sub-box text-t-sub'
-    }">${t.label}</button>
-  `).join('');
+  const row = document.getElementById('kidProfileTabsRow'); if (!row) return;
+  const allTabs = [{ id: '아빠', label: '아빠' }, ...getKidsMetaList().map(k => ({ id: k.id, label: k.label }))];
+  row.innerHTML = allTabs.map(t => `<button onclick="selectBadgeMember('${t.id}')" id="kidTab-${t.id}" class="kid-tab-btn touch-btn rounded-xl text-xs px-1 truncate ${state.selectedBadgeMember === t.id ? 'font-black bg-t-accent' : 'font-bold sub-box text-t-sub'}">${t.label}</button>`).join('');
 }
-
-function selectBadgeMember(member) {
-  state.selectedBadgeMember = member;
-  renderKidProfileTabsRow();
-  document.getElementById('awardTargetKidLabel').textContent = member;
-  renderCharBadgeAwardChips();
-  renderGrowthAndBadges();
-}
-
+function selectBadgeMember(member) { state.selectedBadgeMember = member; renderKidProfileTabsRow(); document.getElementById('awardTargetKidLabel').textContent = member; renderCharBadgeAwardChips(); renderGrowthAndBadges(); }
 function setBadgeCategoryFilter(cat) {
   state.badgeCatFilter = cat;
-  ['ALL', 'SKILL', 'CHAR'].forEach(c => {
-    document.getElementById(`bCat-${c}`).className = c === cat
-      ? 'bcat-btn px-2.5 py-1 rounded-lg text-[11px] font-black bg-amber-400 text-slate-950'
-      : 'bcat-btn px-2.5 py-1 rounded-lg text-[11px] font-bold sub-box text-t-sub';
+  ['ALL', 'SKILL', 'ACT', 'CHAR'].forEach(c => {
+    const btn = document.getElementById(`bCat-${c}`);
+    if (btn) btn.className = c === cat ? 'bcat-btn px-2.5 py-1 rounded-lg text-[11px] font-black bg-amber-400 text-slate-950' : 'bcat-btn px-2.5 py-1 rounded-lg text-[11px] font-bold sub-box text-t-sub';
   });
   renderGrowthAndBadges();
 }
-
 function incrementBadgeDirect(badgeId, badgeType) {
-  if (viewingArchiveIndex !== null) return;
-  const member = state.selectedBadgeMember || '아빠';
-  if (badgeType === 'slope_count') {
+  if (viewingArchiveIndex !== null) return; const member = state.selectedBadgeMember || '아빠';
+  if (badgeType === 'slope_count' || badgeType === 'act_count' || badgeType === 'combo_count') {
     if (!state.manualSlopeBadgeCounts[member]) state.manualSlopeBadgeCounts[member] = {};
     state.manualSlopeBadgeCounts[member][badgeId] = (state.manualSlopeBadgeCounts[member][badgeId] || 0) + 1;
   } else {
     if (!state.charBadgeCounts[member]) state.charBadgeCounts[member] = {};
     state.charBadgeCounts[member][badgeId] = (state.charBadgeCounts[member][badgeId] || 0) + 1;
   }
-  saveState();
-  renderCharBadgeAwardChips();
-  renderGrowthAndBadges();
-  showToast(`🎉 ${member} 뱃지 +1 적립 완료!`);
+  saveState(); renderCharBadgeAwardChips(); renderGrowthAndBadges(); showToast(`🎉 ${member} 뱃지 +1 적립 완료!`);
 }
-
 function decrementBadgeDirect(e, badgeId, badgeType) {
-  e.stopPropagation();
-  if (viewingArchiveIndex !== null) return;
-  const member = state.selectedBadgeMember || '아빠';
-  if (badgeType === 'slope_count') {
+  e.stopPropagation(); if (viewingArchiveIndex !== null) return; const member = state.selectedBadgeMember || '아빠';
+  if (badgeType === 'slope_count' || badgeType === 'act_count' || badgeType === 'combo_count') {
     if (!state.manualSlopeBadgeCounts[member]) return;
-    const cur = state.manualSlopeBadgeCounts[member][badgeId] || 0;
-    if (cur > 0) state.manualSlopeBadgeCounts[member][badgeId] = cur - 1;
+    const cur = state.manualSlopeBadgeCounts[member][badgeId] || 0; if (cur > 0) state.manualSlopeBadgeCounts[member][badgeId] = cur - 1;
   } else {
     if (!state.charBadgeCounts[member]) return;
-    const cur = state.charBadgeCounts[member][badgeId] || 0;
-    if (cur > 0) state.charBadgeCounts[member][badgeId] = cur - 1;
+    const cur = state.charBadgeCounts[member][badgeId] || 0; if (cur > 0) state.charBadgeCounts[member][badgeId] = cur - 1;
   }
-  saveState();
-  renderCharBadgeAwardChips();
-  renderGrowthAndBadges();
-  showToast(`${member} 수동 적립 뱃지 1개 차감되었습니다.`);
+  saveState(); renderCharBadgeAwardChips(); renderGrowthAndBadges(); showToast(`${member} 수동 적립 뱃지 1개 차감되었습니다.`);
 }
-
 function renderCharBadgeAwardChips() {
-  const member = state.selectedBadgeMember || '아빠';
-  const counts = state.charBadgeCounts[member] || {};
-  const list = getBadgesForMember(member).filter(b => b.type === 'char_count');
-  document.getElementById('charBadgeAwardChips').innerHTML = list.map(b => {
-    const cnt = counts[b.id] || 0;
-    return `
-      <button type="button" onclick="incrementBadgeDirect('${b.id}', 'char_count')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition flex items-center space-x-1 ${
-        cnt > 0 ? 'bg-amber-400 text-slate-950 border-amber-300 font-black' : 'input-box text-t-sub'
-      }">
-        <span>${b.icon} ${b.title}</span>
-        <span class="px-1 rounded bg-black/20 text-[10px]">+${cnt}</span>
-      </button>
-    `;
-  }).join('');
+  const member = state.selectedBadgeMember || '아빠', counts = state.charBadgeCounts[member] || {};
+  document.getElementById('charBadgeAwardChips').innerHTML = getBadgesForMember(member).filter(b => b.type === 'char_count').map(b => { const cnt = counts[b.id] || 0; return `<button type="button" onclick="incrementBadgeDirect('${b.id}', 'char_count')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition flex items-center space-x-1 ${cnt > 0 ? 'bg-amber-400 text-slate-950 border-amber-300 font-black' : 'input-box text-t-sub'}"><span>${b.icon} ${b.title}</span><span class="px-1 rounded bg-black/20 text-[10px]">+${cnt}</span></button>`; }).join('');
 }
-
 function toggleDiaryMember(btn) {
-  const active = btn.classList.contains('bg-t-accent');
-  const kidsMeta = getKidsMetaList();
-  const km = kidsMeta.find(x => x.id === btn.dataset.kid);
-  const lbl = km ? km.label : btn.dataset.kid;
-  if (active) {
-    btn.className = 'd-kid-chip touch-btn py-2 rounded-xl text-xs font-bold input-box text-t-muted';
-    btn.textContent = lbl;
-  } else {
-    btn.className = 'd-kid-chip touch-btn py-2 rounded-xl text-xs font-black bg-t-accent';
-    btn.textContent = lbl + ' ✓';
-  }
+  const active = btn.classList.contains('bg-t-accent'), km = getKidsMetaList().find(x => x.id === btn.dataset.kid), lbl = km ? km.label : btn.dataset.kid;
+  if (active) { btn.className = 'd-kid-chip touch-btn py-2 rounded-xl text-xs font-bold input-box text-t-muted'; btn.textContent = lbl; }
+  else { btn.className = 'd-kid-chip touch-btn py-2 rounded-xl text-xs font-black bg-t-accent'; btn.textContent = lbl + ' ✓'; }
 }
-
-function toggleSlopeChip(btn) {
-  btn.classList.toggle('bg-t-accent');
-  btn.classList.toggle('input-box');
-}
+function toggleSlopeChip(btn) { btn.classList.toggle('bg-t-accent'); btn.classList.toggle('input-box'); }
 
 function editVisitDiary(diaryId) {
   if (viewingArchiveIndex !== null) return showToast('과거 시즌 열람 중입니다.');
-  const target = state.diaries.find(d => d.id === diaryId);
-  if (!target) return;
+  const target = state.diaries.find(d => d.id === diaryId); if (!target) return;
+  editingDiaryId = diaryId; const formBody = document.getElementById('acc-diary-form'); if (formBody.classList.contains('hidden')) toggleAccordion('acc-diary-form');
+  document.getElementById('diaryEditModeBanner').classList.remove('hidden'); document.getElementById('diaryFormHeaderTitle').textContent = '통합 출격 기록 수정 모드'; document.getElementById('saveDiarySubmitBtn').textContent = '출격 기록 수정 저장하기';
+  document.getElementById('diaryDate').value = target.date || todayIsoGlobal; document.getElementById('diaryArriveTime').value = target.arriveTime || '10:30'; document.getElementById('diaryDepartSkiTime').value = target.departSkiTime || '16:30'; document.getElementById('diaryNote').value = target.note || '';
 
-  editingDiaryId = diaryId;
-  const formBody = document.getElementById('acc-diary-form');
-  if (formBody.classList.contains('hidden')) {
-    toggleAccordion('acc-diary-form');
+  selectedDiaryActivities = (Array.isArray(target.activities) && target.activities.length) ? [...target.activities] : ['ski'];
+  renderDiaryActivityChips();
+  if (target.activityHours && typeof target.activityHours === 'object') {
+    diaryActivityHoursMap = { ...target.activityHours };
+    renderDiaryActivityHoursBox();
+  } else {
+    recalcDiaryActivityTimeSplit();
   }
 
-  document.getElementById('diaryEditModeBanner').classList.remove('hidden');
-  document.getElementById('diaryFormHeaderTitle').textContent = '스키 일기 수정 모드';
-  document.getElementById('saveDiarySubmitBtn').textContent = '일기 수정 저장하기';
-
-  document.getElementById('diaryDate').value = target.date || todayIsoGlobal;
-  document.getElementById('diaryArriveTime').value = target.arriveTime || '08:30';
-  document.getElementById('diaryDepartSkiTime').value = target.departSkiTime || '16:30';
-  document.getElementById('diaryNote').value = target.note || '';
-
   const kidsMeta = getKidsMetaList();
-  document.querySelectorAll('.d-kid-chip').forEach(btn => {
-    const kidId = btn.dataset.kid;
-    const km = kidsMeta.find(x => x.id === kidId);
-    const lbl = km ? km.label : kidId;
-    if ((target.members || []).includes(kidId)) {
-      btn.className = 'd-kid-chip touch-btn py-2 rounded-xl text-xs font-black bg-t-accent';
-      btn.textContent = lbl + ' ✓';
-    } else {
-      btn.className = 'd-kid-chip touch-btn py-2 rounded-xl text-xs font-bold input-box text-t-muted';
-      btn.textContent = lbl;
-    }
-  });
-
-  document.querySelectorAll('.slope-chip').forEach(btn => {
-    const sl = btn.dataset.slope;
-    if ((target.slopes || []).includes(sl)) {
-      btn.classList.add('bg-t-accent');
-      btn.classList.remove('input-box');
-    } else {
-      btn.classList.remove('bg-t-accent');
-      btn.classList.add('input-box');
-    }
-  });
-
-  pendingDiaryPhotos = Array.isArray(target.photos) ? [...target.photos] : [];
-  renderPendingDiaryPhotos();
-
-  formBody.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  showToast('수정할 날짜·시간·내용을 고친 뒤 [일기 수정 저장하기]를 눌러주세요.');
+  document.querySelectorAll('.d-kid-chip').forEach(btn => { const kidId = btn.dataset.kid, km = kidsMeta.find(x => x.id === kidId), lbl = km ? km.label : kidId; if ((target.members || []).includes(kidId)) { btn.className = 'd-kid-chip touch-btn py-2 rounded-xl text-xs font-black bg-t-accent'; btn.textContent = lbl + ' ✓'; } else { btn.className = 'd-kid-chip touch-btn py-2 rounded-xl text-xs font-bold input-box text-t-muted'; btn.textContent = lbl; } });
+  document.querySelectorAll('.slope-chip').forEach(btn => { if ((target.slopes || []).includes(btn.dataset.slope)) { btn.classList.add('bg-t-accent'); btn.classList.remove('input-box'); } else { btn.classList.remove('bg-t-accent'); btn.classList.add('input-box'); } });
+  pendingDiaryPhotos = Array.isArray(target.photos) ? [...target.photos] : []; renderPendingDiaryPhotos(); formBody.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
 function cancelDiaryForm() {
-  editingDiaryId = null;
-  document.getElementById('diaryEditModeBanner').classList.add('hidden');
-  document.getElementById('diaryFormHeaderTitle').textContent = '귀가 후 스키 일기 쓰기 & 사진 등록';
-  document.getElementById('saveDiarySubmitBtn').textContent = '귀가 일기 저장 & 뱃지 적립';
-
-  document.getElementById('diaryDate').value = todayIsoGlobal;
-  document.getElementById('diaryArriveTime').value = '08:30';
-  document.getElementById('diaryDepartSkiTime').value = '16:30';
-  document.getElementById('diaryNote').value = '';
-  document.querySelectorAll('.slope-chip.bg-t-accent').forEach(el => {
-    el.classList.remove('bg-t-accent');
-    el.classList.add('input-box');
-  });
-  pendingDiaryPhotos = [];
-  renderPendingDiaryPhotos();
+  editingDiaryId = null; document.getElementById('diaryEditModeBanner').classList.add('hidden'); document.getElementById('diaryFormHeaderTitle').textContent = '통합 출격 기록 쓰기 & 사진 등록'; document.getElementById('saveDiarySubmitBtn').textContent = '출격 기록 저장 & 시간·뱃지 적립';
+  document.getElementById('diaryDate').value = todayIsoGlobal; document.getElementById('diaryArriveTime').value = '10:30'; document.getElementById('diaryDepartSkiTime').value = '16:30'; document.getElementById('diaryNote').value = '';
+  selectedDiaryActivities = ['ski'];
+  renderDiaryActivityChips();
+  recalcDiaryActivityTimeSplit();
+  document.querySelectorAll('.slope-chip.bg-t-accent').forEach(el => { el.classList.remove('bg-t-accent'); el.classList.add('input-box'); });
+  pendingDiaryPhotos = []; renderPendingDiaryPhotos();
 }
 
 function deleteVisitDiary(diaryId) {
-  if (viewingArchiveIndex !== null) return;
-  if (!confirm('이 스키 일기 기록을 삭제(취소)하시겠습니까? 방문 횟수와 코스 뱃지도 함께 재계산됩니다.')) return;
-  pushAutoSnapshot('일기 삭제 전');
-  const target = state.diaries.find(d => d.id === diaryId);
+  if (viewingArchiveIndex !== null || !confirm('이 통합 출격 기록을 삭제(취소)하시겠습니까?')) return;
+  pushAutoSnapshot('기록 삭제 전'); const target = state.diaries.find(d => d.id === diaryId);
   state.diaries = state.diaries.filter(d => d.id !== diaryId);
-  if (target && state.schedules[target.date]?.status === 'done') {
-    delete state.schedules[target.date];
-  }
-  saveState();
-  renderHomeDashboard();
-  renderCalendar();
-  renderBudget();
-  renderGrowthAndBadges();
-  showToast('일기 기록이 삭제(취소)되었습니다.');
+  if (target && state.schedules[target.date]?.status === 'done') delete state.schedules[target.date];
+  saveState(); renderHomeDashboard(); renderCalendar(); renderBudget(); renderGrowthAndBadges(); showToast('출격 기록이 삭제되었습니다.');
 }
 
 function saveVisitDiary() {
   if (viewingArchiveIndex !== null) return showToast('과거 시즌 열람 중입니다.');
-  pushAutoSnapshot(editingDiaryId ? '일기 수정 전' : '일기 저장 전');
-
-  const date = document.getElementById('diaryDate').value || todayIsoGlobal;
-  const arriveTime = document.getElementById('diaryArriveTime').value || '';
-  const departSkiTime = document.getElementById('diaryDepartSkiTime').value || '';
-  const hours = calcHoursNumber(arriveTime, departSkiTime);
+  pushAutoSnapshot(editingDiaryId ? '기록 수정 전' : '기록 저장 전');
+  const date = document.getElementById('diaryDate').value || todayIsoGlobal, arriveTime = document.getElementById('diaryArriveTime').value || '', departSkiTime = document.getElementById('diaryDepartSkiTime').value || '';
+  const acts = selectedDiaryActivities.length ? [...selectedDiaryActivities] : ['ski'];
+  const cleanSplit = {};
+  let sumHours = 0;
+  acts.forEach(aId => {
+    const hVal = Math.max(0.5, Number(diaryActivityHoursMap[aId]) || 1);
+    cleanSplit[aId] = hVal;
+    sumHours += hVal;
+  });
+  const hours = Math.round(sumHours * 10) / 10;
 
   const members = Array.from(document.querySelectorAll('.d-kid-chip.bg-t-accent')).map(el => el.dataset.kid);
-  const slopes = Array.from(document.querySelectorAll('.slope-chip.bg-t-accent')).map(el => el.dataset.slope);
+  const slopes = acts.includes('ski') ? Array.from(document.querySelectorAll('.slope-chip.bg-t-accent')).map(el => el.dataset.slope) : [];
   const note = document.getElementById('diaryNote').value.trim();
 
   const entry = {
     id: editingDiaryId || ('diary_' + Date.now()),
-    date,
-    arriveTime,
-    departSkiTime,
-    hours,
+    date, arriveTime, departSkiTime, hours,
+    activities: acts,
+    activityHours: cleanSplit,
     members,
     resortName: getCurrentResort().shortName,
-    slopes: slopes.length ? slopes : [getCurrentResort().slopes[0]],
+    slopes: acts.includes('ski') ? (slopes.length ? slopes : [getCurrentResort().slopes[0]]) : [],
     photos: [...pendingDiaryPhotos],
     note
   };
 
   if (editingDiaryId) {
     const oldIdx = state.diaries.findIndex(d => d.id === editingDiaryId);
-    if (oldIdx >= 0) {
-      const oldDate = state.diaries[oldIdx].date;
-      if (oldDate !== date && state.schedules[oldDate]?.status === 'done') {
-        delete state.schedules[oldDate];
-      }
-      state.diaries[oldIdx] = entry;
-    } else {
-      state.diaries.unshift(entry);
-    }
+    if (oldIdx >= 0) { const oldDate = state.diaries[oldIdx].date; if (oldDate !== date && state.schedules[oldDate]?.status === 'done') delete state.schedules[oldDate]; state.diaries[oldIdx] = entry; }
+    else state.diaries.unshift(entry);
   } else {
     const sameDateIdx = state.diaries.findIndex(d => d.date === date);
-    if (sameDateIdx >= 0) state.diaries[sameDateIdx] = entry;
-    else state.diaries.unshift(entry);
+    if (sameDateIdx >= 0) state.diaries[sameDateIdx] = entry; else state.diaries.unshift(entry);
   }
-
   state.diaries.sort((a, b) => b.date.localeCompare(a.date));
 
   const prevSc = state.schedules[date] || {};
+  const actNames = acts.map(a => getActivityMeta(a).label).join('+');
   state.schedules[date] = {
     status: 'done',
+    activities: [...acts],
     kids: [...members],
     departTime: prevSc.departTime || state.departureTime || '06:30',
     arriveHomeTime: prevSc.arriveHomeTime || '',
-    note: `${arriveTime}~${departSkiTime} 라이딩 완료`
+    note: `${actNames} (${arriveTime}~${departSkiTime})`
   };
 
-  const wasEdit = !!editingDiaryId;
-  cancelDiaryForm();
-  saveState();
-  renderHomeDashboard();
-  renderCalendar();
-  renderBudget();
+  const wasEdit = !!editingDiaryId; cancelDiaryForm(); saveState(); renderHomeDashboard(); renderCalendar(); renderBudget(); renderGrowthAndBadges();
+  showToast(wasEdit ? '✏️ 통합 출격 기록 수정이 저장되었습니다!' : '통합 출격 기록이 저장되고 활동별 시간·뱃지가 적립되었습니다!');
+}
+
+function setDiaryFeedFilter(filterId) {
+  state.diaryFeedFilter = filterId;
   renderGrowthAndBadges();
-  showToast(wasEdit ? '✏️ 스키 일기 수정이 저장되었습니다!' : '귀가 일기가 저장되고 가족 뱃지가 적립되었습니다!');
 }
 
 function renderGrowthAndBadges() {
-  const dObj = getActiveData();
-  const member = state.selectedBadgeMember || '아빠';
-  const allDiaries = dObj.diaries || [];
-  const memberDiaries = member === '아빠'
-    ? allDiaries
-    : allDiaries.filter(d => (d.members || []).includes(member));
-
-  const visitDatesSet = getCompletedVisitDatesForMember(dObj, member);
-  const visits = visitDatesSet.size;
-
-  const diaryDateSet = new Set(memberDiaries.map(d => d.date));
-  let extraCalOnlyHours = 0;
-  visitDatesSet.forEach(dt => {
-    if (!diaryDateSet.has(dt)) extraCalOnlyHours += 4;
-  });
-  const hours = Math.round((memberDiaries.reduce((s, d) => s + (Number(d.hours) || 0), 0) + extraCalOnlyHours) * 10) / 10;
+  const dObj = getActiveData(), member = state.selectedBadgeMember || '아빠';
+  const stats = getMemberActivityStats(dObj, member);
+  const { visits, totalHours, actHours, actCounts, comboDays, memberDiaries } = stats;
 
   const allSlopes = memberDiaries.flatMap(d => d.slopes || []);
   const charCounts = state.charBadgeCounts[member] || {};
   const manualSlopeCounts = state.manualSlopeBadgeCounts[member] || {};
-  const catalog = getBadgesForMember(member);
 
   let totalAccumulatedBadges = 0;
-  const badgeStates = catalog.map(b => {
-    let count = 0;
-    let manualOnlyCount = 0;
-    if (b.type === 'milestone') {
-      count = visits >= b.target ? 1 : 0;
-    } else if (b.type === 'slope_count') {
-      const fromDiary = allSlopes.filter(s => s.includes(b.keyword)).length;
-      manualOnlyCount = manualSlopeCounts[b.id] || 0;
-      count = fromDiary + manualOnlyCount;
-    } else if (b.type === 'char_count') {
-      manualOnlyCount = charCounts[b.id] || 0;
-      count = manualOnlyCount;
+  const badgeStates = getBadgesForMember(member).map(b => {
+    let count = 0, manualOnlyCount = 0;
+    if (b.type === 'milestone') count = visits >= b.target ? 1 : 0;
+    else if (b.type === 'slope_count') { manualOnlyCount = manualSlopeCounts[b.id] || 0; count = allSlopes.filter(s => s.includes(b.keyword)).length + manualOnlyCount; }
+    else if (b.type === 'act_count') { manualOnlyCount = manualSlopeCounts[b.id] || 0; count = (actCounts[b.actId] || 0) + manualOnlyCount; }
+    else if (b.type === 'combo_count') { manualOnlyCount = manualSlopeCounts[b.id] || 0; count = comboDays + manualOnlyCount; }
+    else if (b.type === 'allround_milestone') {
+      const distinctTypes = Object.values(actCounts).filter(c => c > 0).length;
+      count = distinctTypes >= 3 ? 1 : 0;
     }
-    totalAccumulatedBadges += count;
-    return { ...b, count, manualOnlyCount };
+    else if (b.type === 'char_count') { manualOnlyCount = charCounts[b.id] || 0; count = manualOnlyCount; }
+    totalAccumulatedBadges += count; return { ...b, count, manualOnlyCount };
   });
 
   document.getElementById('kidBadgeCountPill').textContent = `${member} 누적 ${totalAccumulatedBadges}개`;
   document.getElementById('kidStatsSummary').innerHTML = `
-    <div class="p-2.5 rounded-xl sub-box text-center">
-      <span class="text-[10px] text-t-muted block">${member} 출격</span>
-      <strong class="text-base font-black text-t-accent">${visits}회</strong>
-    </div>
-    <div class="p-2.5 rounded-xl sub-box text-center">
-      <span class="text-[10px] text-t-muted block">누적 체류</span>
-      <strong class="text-base font-black text-emerald-400">${hours}시간</strong>
-    </div>
-    <div class="p-2.5 rounded-xl sub-box text-center">
-      <span class="text-[10px] text-t-muted block">누적 뱃지</span>
-      <strong class="text-base font-black text-amber-400">${totalAccumulatedBadges}개</strong>
-    </div>
-  `;
+    <div class="p-2.5 rounded-xl sub-box text-center"><span class="text-[10px] text-t-muted block">${member} 총 출격</span><strong class="text-base font-black text-t-accent">${visits}회</strong></div>
+    <div class="p-2.5 rounded-xl sub-box text-center"><span class="text-[10px] text-t-muted block">총 활동 시간</span><strong class="text-base font-black text-emerald-400">${totalHours}시간</strong></div>
+    <div class="p-2.5 rounded-xl sub-box text-center"><span class="text-[10px] text-t-muted block">누적 뱃지</span><strong class="text-base font-black text-amber-400">${totalAccumulatedBadges}개</strong></div>`;
 
-  const filtered = badgeStates.filter(b => state.badgeCatFilter === 'ALL' || b.cat === state.badgeCatFilter);
-  document.getElementById('kidBadgesGrid').innerHTML = filtered.map(b => {
-    if (b.type === 'milestone') {
+  const actBreakBox = document.getElementById('kidActivityHoursBreakdown');
+  if (actBreakBox) {
+    actBreakBox.innerHTML = ACTIVITY_TYPES.map(a => `
+      <div class="p-2 rounded-xl input-box text-center">
+        <span class="text-xs block">${a.icon}</span>
+        <span class="text-[9px] font-bold text-t-muted block truncate">${a.label}</span>
+        <strong class="text-xs font-black text-t-main block mt-0.5">${actHours[a.id] || 0}h</strong>
+        <span class="text-[9px] text-t-accent">(${actCounts[a.id] || 0}회)</span>
+      </div>`).join('');
+  }
+
+  document.getElementById('kidBadgesGrid').innerHTML = badgeStates.filter(b => state.badgeCatFilter === 'ALL' || b.cat === state.badgeCatFilter).map(b => {
+    if (b.type === 'milestone' || b.type === 'allround_milestone') {
       const unlocked = b.count > 0;
-      return `
-        <div class="p-2.5 rounded-xl border text-center transition ${unlocked ? 'bg-amber-500/20 border-amber-400 shadow-md' : 'sub-box opacity-45 grayscale'}">
-          <div class="text-xl mb-1">${b.icon}</div>
-          <div class="text-[11px] font-black ${unlocked ? 'text-t-main' : 'text-t-muted'}">${b.title}</div>
-          <span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-black ${unlocked ? 'bg-amber-400 text-slate-950' : 'bg-slate-700 text-slate-400'}">
-            ${unlocked ? '달성 완료' : b.desc}
-          </span>
-        </div>
-      `;
+      return `<div class="p-2.5 rounded-xl border text-center transition ${unlocked ? 'bg-amber-500/20 border-amber-400 shadow-md' : 'sub-box opacity-45 grayscale'}"><div class="text-xl mb-1">${b.icon}</div><div class="text-[11px] font-black ${unlocked ? 'text-t-main' : 'text-t-muted'}">${b.title}</div><span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-black ${unlocked ? 'bg-amber-400 text-slate-950' : 'bg-slate-700 text-slate-400'}">${unlocked ? '달성 완료' : b.desc}</span></div>`;
     }
-
     const st = getBadgeLevelStyle(b.count);
-    return `
-      <div onclick="incrementBadgeDirect('${b.id}', '${b.type}')" class="relative p-2.5 rounded-xl border text-center transition cursor-pointer active:scale-95 ${st.cardCls}">
-        ${b.manualOnlyCount > 0 ? `<button type="button" onclick="decrementBadgeDirect(event, '${b.id}', '${b.type}')" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/50 text-white text-[9px] flex items-center justify-center">-1</button>` : ''}
-        <div class="text-xl mb-1">${b.icon}</div>
-        <div class="text-[11px] font-black ${b.count > 0 ? 'text-t-main' : 'text-t-muted'}">${b.title}</div>
-        <span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-black ${st.pillCls}">${st.label}</span>
-      </div>
-    `;
+    return `<div onclick="incrementBadgeDirect('${b.id}', '${b.type}')" class="relative p-2.5 rounded-xl border text-center transition cursor-pointer active:scale-95 ${st.cardCls}">${b.manualOnlyCount > 0 ? `<button type="button" onclick="decrementBadgeDirect(event, '${b.id}', '${b.type}')" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/50 text-white text-[9px] flex items-center justify-center">-1</button>` : ''}<div class="text-xl mb-1">${b.icon}</div><div class="text-[11px] font-black ${b.count > 0 ? 'text-t-main' : 'text-t-muted'}">${b.title}</div><span class="inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-black ${st.pillCls}">${st.label}</span></div>`;
   }).join('');
 
-  const diariesList = dObj.diaries || [];
-  document.getElementById('diaryFeedCountChip').textContent = `${diariesList.length}건`;
-  document.getElementById('diaryFeedContainer').innerHTML = diariesList.length === 0
-    ? `<p class="text-xs text-t-muted text-center py-2">귀가 후 스키 일기와 사진을 등록하면 여기에 누적됩니다.</p>`
-    : diariesList.map((d, idx) => {
+  const curFilter = state.diaryFeedFilter || 'ALL';
+  const filterBar = document.getElementById('diaryFeedFilterBar');
+  if (filterBar) {
+    const fBtns = [{ id: 'ALL', label: '전체' }, ...ACTIVITY_TYPES.map(a => ({ id: a.id, label: `${a.icon} ${a.label}` }))];
+    filterBar.innerHTML = fBtns.map(f => `<button type="button" onclick="setDiaryFeedFilter('${f.id}')" class="px-2 py-1 rounded-lg text-[10px] font-black ${curFilter === f.id ? 'bg-t-accent' : 'sub-box text-t-sub'}">${f.label}</button>`).join('');
+  }
+
+  const allDiariesList = dObj.diaries || [];
+  const filteredDiaries = curFilter === 'ALL'
+    ? allDiariesList
+    : allDiariesList.filter(d => ((Array.isArray(d.activities) && d.activities.length) ? d.activities : ['ski']).includes(curFilter));
+
+  document.getElementById('diaryFeedCountChip').textContent = `${filteredDiaries.length}건`;
+  document.getElementById('diaryFeedContainer').innerHTML = filteredDiaries.length === 0
+    ? `<p class="text-xs text-t-muted text-center py-2">해당 조건의 출격 기록이 없습니다.</p>`
+    : filteredDiaries.map((d, idx) => {
         const whoText = (d.members && d.members.length > 0) ? `아빠+${d.members.join('·')}` : '아빠 단독';
-        const timeBadge = (d.arriveTime || d.departSkiTime)
-          ? `⏰ ${d.arriveTime || '--:--'}~${d.departSkiTime || '--:--'} (${d.hours}h)`
-          : `${d.hours}h`;
-        return `
-          <div class="p-3 rounded-xl sub-box space-y-2">
-            <div class="flex items-center justify-between gap-1">
-              <div>
-                <span class="text-xs font-black text-t-accent">#${diariesList.length - idx}회 · ${d.date}</span>
-                <span class="block text-[10px] font-bold text-emerald-400">${whoText} · ${timeBadge}</span>
-              </div>
-              <div class="flex items-center space-x-1.5 shrink-0">
-                <button onclick="editVisitDiary('${d.id}')" class="px-2 py-1 rounded bg-sky-500/20 text-sky-400 text-[10px] font-black">수정</button>
-                <button onclick="deleteVisitDiary('${d.id}')" class="px-2 py-1 rounded bg-rose-500/20 text-rose-400 text-[10px] font-black">삭제</button>
-              </div>
+        const timeBadge = (d.arriveTime || d.departSkiTime) ? `⏰ ${d.arriveTime || '--:--'}~${d.departSkiTime || '--:--'} (총 ${d.hours}h)` : `총 ${d.hours}h`;
+        const acts = (Array.isArray(d.activities) && d.activities.length) ? d.activities : ['ski'];
+        const split = d.activityHours || {};
+        const actBadgesHtml = acts.map(aId => {
+          const m = getActivityMeta(aId);
+          const hTxt = split[aId] ? ` ${split[aId]}h` : '';
+          return `<span class="text-[10px] font-black px-1.5 py-0.5 rounded border ${m.badgeCls}">${m.icon} ${m.label}${hTxt}</span>`;
+        }).join('');
+
+        return `<div class="p-3 rounded-xl sub-box space-y-2">
+          <div class="flex items-center justify-between gap-1">
+            <div>
+              <span class="text-xs font-black text-t-accent">#${filteredDiaries.length - idx} · ${d.date}</span>
+              <span class="block text-[10px] font-bold text-emerald-400">${whoText} · ${timeBadge}</span>
             </div>
-            <div class="flex flex-wrap gap-1">
-              ${(d.slopes || []).map(s => `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded input-box text-t-sub">${s}</span>`).join('')}
+            <div class="flex items-center space-x-1.5 shrink-0">
+              <button onclick="editVisitDiary('${d.id}')" class="px-2 py-1 rounded bg-sky-500/20 text-sky-400 text-[10px] font-black">수정</button>
+              <button onclick="deleteVisitDiary('${d.id}')" class="px-2 py-1 rounded bg-rose-500/20 text-rose-400 text-[10px] font-black">삭제</button>
             </div>
-            ${(d.photos && d.photos.length) ? `
-              <div class="grid grid-cols-3 gap-1.5 pt-0.5">
-                ${d.photos.map(src => `<img src="${src}" onclick="openLightboxPhoto('${src}')" class="w-full aspect-square object-cover rounded-lg border border-slate-600 cursor-pointer" />`).join('')}
-              </div>
-            ` : ''}
-            ${d.note ? `<p class="text-xs text-t-main leading-relaxed">${d.note}</p>` : ''}
           </div>
-        `;
+          <div class="flex flex-wrap gap-1">${actBadgesHtml}</div>
+          ${(d.slopes && d.slopes.length) ? `<div class="flex flex-wrap gap-1">${d.slopes.map(s => `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded input-box text-t-sub">${s}</span>`).join('')}</div>` : ''}
+          ${(d.photos && d.photos.length) ? `<div class="grid grid-cols-3 gap-1.5 pt-0.5">${d.photos.map(src => `<img src="${src}" onclick="openLightboxPhoto('${src}')" class="w-full aspect-square object-cover rounded-lg border border-slate-600 cursor-pointer" />`).join('')}</div>` : ''}
+          ${d.note ? `<p class="text-xs text-t-main leading-relaxed">${d.note}</p>` : ''}
+        </div>`;
       }).join('');
 }
 
-// =========================================================================
-// 14. 가족 4인 프로필 & 시즌패스 실물 카드 뷰어 팝업
-// =========================================================================
+let currentPassViewerSide = 'front';
+let isPassBrightBoosted = false;
+let isPassZoomed = false;
+
 function openProfileModal(memberId = '아빠') {
   currentEditingProfileId = memberId;
   renderProfileModalContent();
   document.getElementById('profileModal').classList.remove('hidden');
   lucide.createIcons();
 }
-
 function closeProfileModal() { document.getElementById('profileModal').classList.add('hidden'); }
 
-function openSeasonPassPopup() {
-  const m = currentEditingProfileId;
-  const prof = state.profiles[m] || {};
-  const livePassType = document.getElementById('profPassTypeInput')?.value.trim() || prof.passType || '26/27 시즌패스';
-
-  document.getElementById('passPopupMemberBadge').textContent = livePassType;
-  document.getElementById('passPopupTitle').textContent = `${m} ${prof.nickname ? '(' + prof.nickname + ')' : ''} 시즌패스 카드`;
-
-  const cardImg = document.getElementById('popupPassCardImg');
-  const emptyMsg = document.getElementById('popupPassEmptyMsg');
-  if (prof.passCardPhoto) {
-    cardImg.src = prof.passCardPhoto;
-    cardImg.classList.remove('hidden');
-    emptyMsg.classList.add('hidden');
-  } else {
-    cardImg.classList.add('hidden');
-    emptyMsg.classList.remove('hidden');
-  }
-
-  const veinEl = document.getElementById('popupVeinStatusBadge');
-  if (veinEl) {
-    veinEl.textContent = prof.veinRegistered ? '✅ 현장 실물 수령 및 지정맥 등록 완료' : '⚠️ 지정맥 등록 미체크 상태';
-  }
+function openSeasonPassPopup(side = 'front') {
+  currentPassViewerSide = side || 'front';
+  isPassZoomed = false;
+  renderSeasonPassFullscreenViewer();
   document.getElementById('seasonPassViewerModal').classList.remove('hidden');
 }
 
-function closeSeasonPassPopup() { document.getElementById('seasonPassViewerModal').classList.add('hidden'); }
+function closeSeasonPassPopup() {
+  document.getElementById('seasonPassViewerModal').classList.add('hidden');
+  isPassZoomed = false;
+  const img = document.getElementById('popupPassCardImg');
+  if (img) img.style.transform = 'scale(1)';
+}
+
+function switchSeasonPassSide(side) {
+  currentPassViewerSide = side;
+  isPassZoomed = false;
+  renderSeasonPassFullscreenViewer();
+}
+
+function flipSeasonPassSide() {
+  switchSeasonPassSide(currentPassViewerSide === 'front' ? 'back' : 'front');
+}
+
+function selectPassViewerMember(memberId) {
+  currentEditingProfileId = memberId;
+  isPassZoomed = false;
+  renderSeasonPassFullscreenViewer();
+}
+
+function togglePassBrightBoost() {
+  isPassBrightBoosted = !isPassBrightBoosted;
+  const img = document.getElementById('popupPassCardImg');
+  const btn = document.getElementById('passBrightBtn');
+  if (img) {
+    if (isPassBrightBoosted) img.classList.add('pass-bright-boost');
+    else img.classList.remove('pass-bright-boost');
+  }
+  if (btn) {
+    btn.className = isPassBrightBoosted
+      ? 'px-2.5 py-2 rounded-xl bg-amber-400 text-slate-950 text-[11px] font-black active:scale-95'
+      : 'px-2.5 py-2 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[11px] font-black active:scale-95';
+  }
+}
+
+function triggerUploadFromFullscreenViewer() {
+  const inputId = currentPassViewerSide === 'back' ? 'profPassBackInput' : 'profPassFrontInput';
+  document.getElementById(inputId)?.click();
+}
+
+function renderSeasonPassFullscreenViewer() {
+  const m = currentEditingProfileId;
+  const prof = state.profiles[m] || {};
+  const livePassType = document.getElementById('profPassTypeInput')?.value.trim() || prof.passType || '26/27 시즌패스';
+  const sideLabel = currentPassViewerSide === 'back' ? '뒷면 (바코드·안내)' : '앞면 (사진·권종)';
+
+  document.getElementById('passPopupMemberBadge').textContent = `${livePassType} · ${sideLabel}`;
+  document.getElementById('passPopupTitle').textContent = `${m} ${prof.nickname ? '(' + prof.nickname + ')' : ''} 시즌패스`;
+
+  const qBar = document.getElementById('passViewerMemberQuickBar');
+  if (qBar) {
+    qBar.innerHTML = getAllMembersList().map(id => `<button type="button" onclick="selectPassViewerMember('${id}')" class="py-1.5 rounded-lg text-[10px] font-black ${id === m ? 'bg-sky-500 text-slate-950' : 'bg-slate-800 text-slate-300'}">${id}</button>`).join('');
+  }
+
+  const frontBtn = document.getElementById('passSideBtn-front');
+  const backBtn = document.getElementById('passSideBtn-back');
+  if (frontBtn && backBtn) {
+    frontBtn.className = currentPassViewerSide === 'front'
+      ? 'touch-btn rounded-xl text-xs font-black bg-sky-500 text-slate-950 shadow-md'
+      : 'touch-btn rounded-xl text-xs font-bold bg-slate-800 text-slate-300';
+    backBtn.className = currentPassViewerSide === 'back'
+      ? 'touch-btn rounded-xl text-xs font-black bg-amber-400 text-slate-950 shadow-md'
+      : 'touch-btn rounded-xl text-xs font-bold bg-slate-800 text-slate-300';
+  }
+
+  const photoData = currentPassViewerSide === 'back' ? prof.passCardBackPhoto : prof.passCardPhoto;
+  const cardImg = document.getElementById('popupPassCardImg');
+  const emptyWrap = document.getElementById('popupPassEmptyMsg');
+  const emptyTxt = document.getElementById('popupPassEmptyText');
+
+  if (photoData) {
+    cardImg.src = photoData;
+    cardImg.style.transform = 'scale(1)';
+    cardImg.classList.remove('hidden');
+    emptyWrap.classList.add('hidden');
+  } else {
+    cardImg.classList.add('hidden');
+    emptyWrap.classList.remove('hidden');
+    if (emptyTxt) emptyTxt.textContent = `등록된 시즌패스 ${sideLabel} 사진이 없습니다.`;
+  }
+
+  const veinEl = document.getElementById('popupVeinStatusBadge');
+  if (veinEl) veinEl.textContent = prof.veinRegistered ? '✅ 현장 실물 수령 및 지정맥 등록 완료' : '⚠️ 지정맥 등록 미체크 상태';
+}
 
 function renderProfileModalContent() {
-  const m = currentEditingProfileId;
-  const prof = state.profiles[m] || { nickname: '', experience: '', passType: '', passCardPhoto: '', veinRegistered: false, avatarPhoto: '', albumPhotos: [] };
-  const members4 = getAllMembersList();
-
+  const m = currentEditingProfileId, prof = state.profiles[m] || { nickname: '', experience: '', passType: '', passCardPhoto: '', passCardBackPhoto: '', veinRegistered: false, avatarPhoto: '', albumPhotos: [] };
   document.getElementById('profModalHeaderTitle').textContent = `${m} 스키 프로필 & 시즌권`;
-  document.getElementById('profMemberSwitchBar').innerHTML = members4.map(id => `
-    <button type="button" onclick="openProfileModal('${id}')" class="touch-btn py-2 rounded-xl text-xs font-black ${
-      id === m ? 'bg-t-accent' : 'sub-box text-t-sub'
-    }">${id}</button>
-  `).join('');
+  document.getElementById('profMemberSwitchBar').innerHTML = getAllMembersList().map(id => `<button type="button" onclick="openProfileModal('${id}')" class="touch-btn py-2 rounded-xl text-xs font-black ${id === m ? 'bg-t-accent' : 'sub-box text-t-sub'}">${id}</button>`).join('');
+  const avatarImg = document.getElementById('profAvatarImg'), avatarPh = document.getElementById('profAvatarPlaceholder');
+  if (prof.avatarPhoto) { avatarImg.src = prof.avatarPhoto; avatarImg.classList.remove('hidden'); avatarPh.classList.add('hidden'); } else { avatarImg.classList.add('hidden'); avatarPh.classList.remove('hidden'); }
+  document.getElementById('profNicknameInput').value = prof.nickname || ''; document.getElementById('profExpInput').value = prof.experience || ''; document.getElementById('profPassTypeInput').value = prof.passType || ''; document.getElementById('profVeinCheck').checked = !!prof.veinRegistered;
 
-  const avatarImg = document.getElementById('profAvatarImg');
-  const avatarPh = document.getElementById('profAvatarPlaceholder');
-  if (prof.avatarPhoto) {
-    avatarImg.src = prof.avatarPhoto;
-    avatarImg.classList.remove('hidden');
-    avatarPh.classList.add('hidden');
-  } else {
-    avatarImg.classList.add('hidden');
-    avatarPh.classList.remove('hidden');
-  }
+  const fImg = document.getElementById('inlinePassFrontImg'), fEmpty = document.getElementById('inlinePassFrontEmpty');
+  if (prof.passCardPhoto) { fImg.src = prof.passCardPhoto; fImg.classList.remove('hidden'); fEmpty.classList.add('hidden'); }
+  else { fImg.classList.add('hidden'); fEmpty.classList.remove('hidden'); }
 
-  document.getElementById('profNicknameInput').value = prof.nickname || '';
-  document.getElementById('profExpInput').value = prof.experience || '';
-  document.getElementById('profPassTypeInput').value = prof.passType || '';
-  document.getElementById('profVeinCheck').checked = !!prof.veinRegistered;
+  const bImg = document.getElementById('inlinePassBackImg'), bEmpty = document.getElementById('inlinePassBackEmpty');
+  if (prof.passCardBackPhoto) { bImg.src = prof.passCardBackPhoto; bImg.classList.remove('hidden'); bEmpty.classList.add('hidden'); }
+  else { bImg.classList.add('hidden'); bEmpty.classList.remove('hidden'); }
 
-  const thumbImg = document.getElementById('inlinePassThumbImg');
-  const statusTxt = document.getElementById('inlinePassCardStatusText');
-  if (prof.passCardPhoto) {
-    thumbImg.src = prof.passCardPhoto;
-    thumbImg.classList.remove('hidden');
-    statusTxt.textContent = '✅ 시즌패스 실물 카드 등록됨 (터치 시 확대)';
-  } else {
-    thumbImg.classList.add('hidden');
-    statusTxt.textContent = '미등록 상태 · 우측 상단 [카드사진 변경]을 눌러 등록하세요';
-  }
+  const curStats = getMemberActivityStats(state, m);
+  let totalVisits = curStats.visits, totalHours = curStats.totalHours;
+  (state.archivedSeasons || []).forEach(a => {
+    const aStats = getMemberActivityStats(a, m);
+    totalVisits += aStats.visits;
+    totalHours = Math.round((totalHours + aStats.totalHours) * 10) / 10;
+  });
 
-  const curVisitSet = getCompletedVisitDatesForMember(state, m);
-  const archVisits = state.archivedSeasons.reduce((sum, a) => sum + getCompletedVisitDatesForMember(a, m).size, 0);
-  const totalVisits = curVisitSet.size + archVisits;
-
-  const allDiaries = [...state.diaries, ...state.archivedSeasons.flatMap(a => a.diaries || [])];
+  const allDiaries = [...state.diaries, ...(state.archivedSeasons || []).flatMap(a => a.diaries || [])];
   const myDiaries = m === '아빠' ? allDiaries : allDiaries.filter(d => (d.members || []).includes(m));
-  const totalHours = Math.round(myDiaries.reduce((s, d) => s + (Number(d.hours) || 0), 0) * 10) / 10;
   const visitedResorts = [...new Set(myDiaries.map(d => d.resortName || '비발디'))];
 
   document.getElementById('profAutoCareerStats').innerHTML = `
-    <div class="p-2.5 rounded-xl sub-box">
-      <span class="text-[10px] text-t-muted block">통산 방문</span>
-      <strong class="text-sm font-black text-t-accent">${totalVisits}회</strong>
-    </div>
-    <div class="p-2.5 rounded-xl sub-box">
-      <span class="text-[10px] text-t-muted block">통산 라이딩</span>
-      <strong class="text-sm font-black text-emerald-400">${totalHours}시간</strong>
-    </div>
-    <div class="p-2.5 rounded-xl sub-box">
-      <span class="text-[10px] text-t-muted block">다닌 스키장</span>
-      <strong class="text-xs font-black text-amber-400 truncate block">${visitedResorts.length ? visitedResorts.join(',') : '비발디'}</strong>
-    </div>
-  `;
+    <div class="p-2.5 rounded-xl sub-box"><span class="text-[10px] text-t-muted block">통산 출격</span><strong class="text-sm font-black text-t-accent">${totalVisits}회</strong></div>
+    <div class="p-2.5 rounded-xl sub-box"><span class="text-[10px] text-t-muted block">통산 활동</span><strong class="text-sm font-black text-emerald-400">${totalHours}시간</strong></div>
+    <div class="p-2.5 rounded-xl sub-box"><span class="text-[10px] text-t-muted block">다닌 리조트</span><strong class="text-xs font-black text-amber-400 truncate block">${visitedResorts.length ? visitedResorts.join(',') : '비발디'}</strong></div>`;
 
-  const album = prof.albumPhotos || [];
-  document.getElementById('profAlbumCountLabel').textContent = `📸 개인 스키 앨범 (${album.length} / 12장)`;
-  document.getElementById('profAlbumGrid').innerHTML = album.length === 0
-    ? `<p class="col-span-3 text-[11px] text-t-muted text-center py-3">최대 12장까지 베스트 스키 사진을 보관할 수 있습니다.</p>`
-    : album.map((src, idx) => `
-        <div class="relative aspect-square rounded-lg overflow-hidden border border-slate-600">
-          <img src="${src}" onclick="openLightboxPhoto('${src}')" class="w-full h-full object-cover cursor-pointer" />
-          <button type="button" onclick="removeProfileAlbumPhoto(${idx})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 text-white text-[10px] font-black flex items-center justify-center">✕</button>
-        </div>
-      `).join('');
+  const album = prof.albumPhotos || []; document.getElementById('profAlbumCountLabel').textContent = `📸 개인 스키 앨범 (${album.length} / 12장)`;
+  document.getElementById('profAlbumGrid').innerHTML = album.length === 0 ? `<p class="col-span-3 text-[11px] text-t-muted text-center py-3">최대 12장까지 베스트 스키 사진을 보관할 수 있습니다.</p>` : album.map((src, idx) => `<div class="relative aspect-square rounded-lg overflow-hidden border border-slate-600"><img src="${src}" onclick="openLightboxPhoto('${src}')" class="w-full h-full object-cover cursor-pointer" /><button type="button" onclick="removeProfileAlbumPhoto(${idx})" class="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 text-white text-[10px] font-black flex items-center justify-center">✕</button></div>`).join('');
 }
 
-async function handleProfileAvatarUpload(e) {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  state.profiles[currentEditingProfileId].avatarPhoto = await compressPhotoFile(file, 480);
-  e.target.value = '';
-  saveState();
-  applyHeaderLabels();
-  renderHomeDashboard();
-  renderProfileModalContent();
-}
+async function handleProfileAvatarUpload(e) { const f = e.target.files?.[0]; if (!f) return; state.profiles[currentEditingProfileId].avatarPhoto = await compressPhotoFile(f, 480); e.target.value = ''; saveState(); applyHeaderLabels(); renderHomeDashboard(); renderProfileModalContent(); }
 
-async function handlePassCardPhotoUpload(e) {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  state.profiles[currentEditingProfileId].passCardPhoto = await compressPhotoFile(file, 720);
+async function handlePassSidePhotoUpload(e, side = 'front') {
+  const f = e.target.files?.[0];
+  if (!f) return;
+  const compressed = await compressPhotoFile(f, 960);
+  if (side === 'back') state.profiles[currentEditingProfileId].passCardBackPhoto = compressed;
+  else state.profiles[currentEditingProfileId].passCardPhoto = compressed;
   e.target.value = '';
   saveState();
   renderHomeDashboard();
   renderProfileModalContent();
-  showToast('시즌권 실물 카드 사진이 등록되었습니다.');
+  if (!document.getElementById('seasonPassViewerModal').classList.contains('hidden')) {
+    renderSeasonPassFullscreenViewer();
+  }
+  showToast(`시즌패스 ${side === 'back' ? '뒷면' : '앞면'} 사진이 등록되었습니다.`);
 }
 
 async function handleProfileAlbumUpload(e) {
-  const prof = state.profiles[currentEditingProfileId];
-  if (!prof.albumPhotos) prof.albumPhotos = [];
-  const remainSlot = 12 - prof.albumPhotos.length;
-  if (remainSlot <= 0) return showToast('개인 앨범은 최대 12장까지 등록 가능합니다.');
-  const files = Array.from(e.target.files || []).slice(0, remainSlot);
-  for (const f of files) prof.albumPhotos.push(await compressPhotoFile(f, 600));
-  e.target.value = '';
-  saveState();
-  renderProfileModalContent();
-  showToast(`앨범에 ${files.length}장의 사진이 추가되었습니다.`);
+  const prof = state.profiles[currentEditingProfileId]; if (!prof.albumPhotos) prof.albumPhotos = [];
+  const remainSlot = 12 - prof.albumPhotos.length; if (remainSlot <= 0) return showToast('개인 앨범은 최대 12장까지 등록 가능합니다.');
+  const files = Array.from(e.target.files || []).slice(0, remainSlot); for (const f of files) prof.albumPhotos.push(await compressPhotoFile(f, 600));
+  e.target.value = ''; saveState(); renderProfileModalContent(); showToast(`앨범에 ${files.length}장의 사진이 추가되었습니다.`);
 }
-
-function removeProfileAlbumPhoto(idx) {
-  state.profiles[currentEditingProfileId].albumPhotos.splice(idx, 1);
-  saveState();
-  renderProfileModalContent();
-}
-
+function removeProfileAlbumPhoto(idx) { state.profiles[currentEditingProfileId].albumPhotos.splice(idx, 1); saveState(); renderProfileModalContent(); }
 function saveCurrentProfileModal() {
   const prof = state.profiles[currentEditingProfileId];
-  prof.nickname = document.getElementById('profNicknameInput').value.trim();
-  prof.experience = document.getElementById('profExpInput').value.trim();
-  prof.passType = document.getElementById('profPassTypeInput').value.trim();
-  prof.veinRegistered = document.getElementById('profVeinCheck').checked;
-  saveState();
-  applyHeaderLabels();
-  renderHomeDashboard();
-  closeProfileModal();
-  showToast(`${currentEditingProfileId} 프로필 및 시즌권 정보가 저장되었습니다.`);
+  prof.nickname = document.getElementById('profNicknameInput').value.trim(); prof.experience = document.getElementById('profExpInput').value.trim(); prof.passType = document.getElementById('profPassTypeInput').value.trim(); prof.veinRegistered = document.getElementById('profVeinCheck').checked;
+  saveState(); applyHeaderLabels(); renderHomeDashboard(); closeProfileModal(); showToast(`${currentEditingProfileId} 프로필 및 시즌권 정보가 저장되었습니다.`);
 }
 
-// =========================================================================
-// 15. 설정 · 시즌 아카이브 · 파일 백업 · 구글 시트 동기화 & 앱 초기화
-// =========================================================================
 function openSettingsModal() {
-  document.getElementById('gasUrlInput').value = state.gasUrl || DEFAULT_GAS_URL;
-  document.getElementById('settingsTitleInput').value = state.seasonLabel || '';
-  document.getElementById('settingsOpenDateInput').value = state.openingDate || '2026-11-27';
-  document.getElementById('settingsCloseDateInput').value = state.closingDate || '2027-03-01';
-  document.getElementById('resortPresetSelect').value = state.resortId || 'vivaldi';
-
-  const snapList = JSON.parse(safeStorage.get(SNAPSHOT_KEY) || '[]');
-  const snapLabel = document.getElementById('undoSnapshotBtnLabel');
+  document.getElementById('gasUrlInput').value = state.gasUrl || DEFAULT_GAS_URL; document.getElementById('settingsTitleInput').value = state.seasonLabel || '';
+  document.getElementById('settingsOpenDateInput').value = state.openingDate || '2026-11-27'; document.getElementById('settingsCloseDateInput').value = state.closingDate || '2027-03-01'; document.getElementById('resortPresetSelect').value = state.resortId || 'vivaldi';
+  const snapList = JSON.parse(safeStorage.get(SNAPSHOT_KEY) || '[]'), snapLabel = document.getElementById('undoSnapshotBtnLabel');
   if (snapLabel) snapLabel.textContent = `직전 작업 상태로 되돌리기 (스냅샷 ${snapList.length}개)`;
-
-  renderArchivedSeasonsList();
-  document.getElementById('settingsModal').classList.remove('hidden');
-  lucide.createIcons();
+  renderArchivedSeasonsList(); document.getElementById('settingsModal').classList.remove('hidden'); lucide.createIcons();
 }
 function closeSettingsModal() { document.getElementById('settingsModal').classList.add('hidden'); }
-
 function applyResortPreset(resortId) {
-  const preset = RESORT_PRESETS[resortId];
-  if (!preset) return;
-  state.resortId = resortId;
-  state.roundTripKm = preset.roundTripKm;
-  state.openSlopes = (preset.slopeStatusItems || []).slice(0, 3).map(x => x.name);
-  saveState();
-  applyHeaderLabels();
-  renderHomeDashboard();
-  renderSlopeOpenBoard();
-  renderMapPoiButtons();
-  renderSlopeGuide();
-  renderArrivalPredictor();
-  renderDiarySlopeChips();
-  renderBudget();
-  fetchSkiWeather(true);
+  const preset = RESORT_PRESETS[resortId]; if (!preset) return;
+  state.resortId = resortId; state.roundTripKm = preset.roundTripKm; state.openSlopes = (preset.slopeStatusItems || []).slice(0, 3).map(x => x.name);
+  saveState(); applyHeaderLabels(); renderHomeDashboard(); renderSlopeOpenBoard(); renderMapPoiButtons(); renderSlopeGuide(); renderArrivalPredictor(); renderDiarySlopeChips(); renderBudget(); fetchSkiWeather(true);
   if (leafletMap) { leafletMap.setView([preset.lat, preset.lng], 16); initOrRefreshMap(); }
   showToast(`주력 스키장이 [${preset.fullName}]으로 전환되었습니다.`);
 }
-
 function renderArchivedSeasonsList() {
   const box = document.getElementById('archivedSeasonListBox');
-  if (!state.archivedSeasons || state.archivedSeasons.length === 0) {
-    box.innerHTML = `<p class="text-[10px] text-t-muted">보관된 지난 시즌이 아직 없습니다. 시즌 종료 후 새 시즌 시작 시 연도별 개장일·폐장일과 함께 자동 보관됩니다.</p>`;
-    return;
-  }
-  box.innerHTML = state.archivedSeasons.map((a, idx) => `
-    <div class="flex items-center justify-between text-xs sub-box px-3 py-2 rounded-xl gap-1.5">
-      <div class="min-w-0">
-        <strong class="text-t-main block truncate">${a.season}</strong>
-        <span class="text-[10px] text-t-muted block">개장 ${a.openingDate || '-'} · 일기 ${(a.diaries||[]).length}건 · 지출 ${(a.expenses||[]).length}건</span>
-      </div>
-      <div class="flex items-center space-x-1 shrink-0">
-        <button onclick="viewArchivedSeason(${idx})" class="px-2 py-1 rounded-lg bg-sky-500/20 text-sky-400 font-black text-[10px]">열람</button>
-        <button onclick="restoreArchivedSeasonToCurrent(${idx})" class="px-2 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 font-black text-[10px]">되돌리기</button>
-      </div>
-    </div>
-  `).join('');
+  if (!state.archivedSeasons || state.archivedSeasons.length === 0) { box.innerHTML = `<p class="text-[10px] text-t-muted">보관된 지난 시즌이 아직 없습니다.</p>`; return; }
+  box.innerHTML = state.archivedSeasons.map((a, idx) => `<div class="flex items-center justify-between text-xs sub-box px-3 py-2 rounded-xl gap-1.5"><div class="min-w-0"><strong class="text-t-main block truncate">${a.season}</strong><span class="text-[10px] text-t-muted block">개장 ${a.openingDate || '-'} · 일기 ${(a.diaries||[]).length}건 · 지출 ${(a.expenses||[]).length}건</span></div><div class="flex items-center space-x-1 shrink-0"><button onclick="viewArchivedSeason(${idx})" class="px-2 py-1 rounded-lg bg-sky-500/20 text-sky-400 font-black text-[10px]">열람</button><button onclick="restoreArchivedSeasonToCurrent(${idx})" class="px-2 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 font-black text-[10px]">되돌리기</button></div></div>`).join('');
 }
-
-function viewArchivedSeason(idx) {
-  viewingArchiveIndex = idx;
-  const arch = state.archivedSeasons[idx];
-  document.getElementById('archiveViewBannerText').textContent = `📂 [${arch.season}] 과거 기록 열람 중 (개장일: ${arch.openingDate || '-'})`;
-  document.getElementById('archiveViewBanner').classList.remove('hidden');
-  closeSettingsModal();
-  initRenderAll();
-  showToast(`[${arch.season}] 기록 화면으로 전환되었습니다.`);
-}
-
-function returnToCurrentSeason() {
-  viewingArchiveIndex = null;
-  document.getElementById('archiveViewBanner').classList.add('hidden');
-  initRenderAll();
-  showToast('현재 진행 중인 시즌으로 복귀했습니다.');
-}
-
+function viewArchivedSeason(idx) { viewingArchiveIndex = idx; const arch = state.archivedSeasons[idx]; document.getElementById('archiveViewBannerText').textContent = `📂 [${arch.season}] 과거 기록 열람 중 (개장일: ${arch.openingDate || '-'})`; document.getElementById('archiveViewBanner').classList.remove('hidden'); closeSettingsModal(); initRenderAll(); showToast(`[${arch.season}] 기록 화면으로 전환되었습니다.`); }
+function returnToCurrentSeason() { viewingArchiveIndex = null; document.getElementById('archiveViewBanner').classList.add('hidden'); initRenderAll(); showToast('현재 진행 중인 시즌으로 복귀했습니다.'); }
 function restoreArchivedSeasonToCurrent(idx) {
-  const arch = state.archivedSeasons[idx];
-  if (!arch) return;
-  if (!confirm(`[${arch.season}] 기록을 현재 진행 중인 시즌 상태로 다시 되돌리시겠습니까?`)) return;
-
-  pushAutoSnapshot('보관 시즌 복원 전');
-  state.seasonLabel = arch.season;
-  if (arch.openingDate) state.openingDate = arch.openingDate;
-  if (arch.closingDate) state.closingDate = arch.closingDate;
-  state.resortId = arch.resortId || state.resortId;
-  state.roundTripKm = arch.roundTripKm || state.roundTripKm;
-  state.seasonBudget = arch.seasonBudget || state.seasonBudget;
-  state.preSeasonFixedSpend = arch.preSeasonFixedSpend ?? state.preSeasonFixedSpend;
-  state.diaries = JSON.parse(JSON.stringify(arch.diaries || []));
-  state.expenses = JSON.parse(JSON.stringify(arch.expenses || []));
-  state.schedules = JSON.parse(JSON.stringify(arch.schedules || {}));
-  if (arch.benefitList) state.benefitList = JSON.parse(JSON.stringify(arch.benefitList));
-  if (arch.unlimitedBenefits) state.unlimitedBenefits = JSON.parse(JSON.stringify(arch.unlimitedBenefits));
-
-  state.archivedSeasons.splice(idx, 1);
-  viewingArchiveIndex = null;
-  document.getElementById('archiveViewBanner').classList.add('hidden');
-  saveState();
-  closeSettingsModal();
-  initRenderAll();
-  showToast(`✅ [${state.seasonLabel}] 상태로 완전히 복원되었습니다!`);
+  const arch = state.archivedSeasons[idx]; if (!arch || !confirm(`[${arch.season}] 기록을 현재 진행 중인 시즌 상태로 다시 되돌리시겠습니까?`)) return;
+  pushAutoSnapshot('보관 시즌 복원 전'); state.seasonLabel = arch.season; if (arch.openingDate) state.openingDate = arch.openingDate; if (arch.closingDate) state.closingDate = arch.closingDate;
+  state.resortId = arch.resortId || state.resortId; state.roundTripKm = arch.roundTripKm || state.roundTripKm; state.seasonBudget = arch.seasonBudget || state.seasonBudget; state.preSeasonFixedSpend = arch.preSeasonFixedSpend ?? state.preSeasonFixedSpend;
+  state.diaries = JSON.parse(JSON.stringify(arch.diaries || [])); state.expenses = JSON.parse(JSON.stringify(arch.expenses || [])); state.schedules = JSON.parse(JSON.stringify(arch.schedules || {}));
+  if (arch.benefitList) state.benefitList = JSON.parse(JSON.stringify(arch.benefitList)); if (arch.unlimitedBenefits) state.unlimitedBenefits = JSON.parse(JSON.stringify(arch.unlimitedBenefits));
+  state.archivedSeasons.splice(idx, 1); viewingArchiveIndex = null; document.getElementById('archiveViewBanner').classList.add('hidden');
+  saveState(); closeSettingsModal(); initRenderAll(); showToast(`✅ [${state.seasonLabel}] 상태로 완전히 복원되었습니다!`);
 }
-
 function startNextSeasonWizard() {
-  const nextTitle = prompt('새로 시작할 시즌 제목을 입력하세요 (예: 27/28 스키 시즌 정복):', '27/28 스키 시즌 정복');
-  if (!nextTitle || !nextTitle.trim()) return;
-
+  const nextTitle = prompt('새로 시작할 시즌 제목을 입력하세요 (예: 27/28 스키 시즌 정복):', '27/28 스키 시즌 정복'); if (!nextTitle || !nextTitle.trim()) return;
   pushAutoSnapshot('새 시즌 마감 시작 전');
-  state.archivedSeasons.unshift({
-    season: state.seasonLabel,
-    openingDate: state.openingDate,
-    closingDate: state.closingDate,
-    archivedAt: todayIsoGlobal,
-    resortId: state.resortId,
-    roundTripKm: state.roundTripKm,
-    seasonBudget: state.seasonBudget,
-    preSeasonFixedSpend: state.preSeasonFixedSpend,
-    diaries: JSON.parse(JSON.stringify(state.diaries)),
-    expenses: JSON.parse(JSON.stringify(state.expenses)),
-    schedules: JSON.parse(JSON.stringify(state.schedules)),
-    benefitList: JSON.parse(JSON.stringify(state.benefitList)),
-    unlimitedBenefits: JSON.parse(JSON.stringify(state.unlimitedBenefits))
-  });
-
-  state.seasonLabel = nextTitle.trim();
-  state.schedules = {};
-  state.expenses = [];
-  state.diaries = [];
-  state.preSeasonFixedSpend = 0;
-  state.benefitList.forEach(b => b.used = 0);
-  state.unlimitedBenefits.oceanworld.used = 0;
-  state.unlimitedBenefits.cablecar.used = 0;
-
-  viewingArchiveIndex = null;
-  document.getElementById('archiveViewBanner').classList.add('hidden');
-  saveState();
-  closeSettingsModal();
-  initRenderAll();
-  showToast(`🎉 [${state.seasonLabel}] 새 시즌이 시작되었습니다! (올해 기록 보관됨)`);
+  state.archivedSeasons.unshift({ season: state.seasonLabel, openingDate: state.openingDate, closingDate: state.closingDate, archivedAt: todayIsoGlobal, resortId: state.resortId, roundTripKm: state.roundTripKm, seasonBudget: state.seasonBudget, preSeasonFixedSpend: state.preSeasonFixedSpend, diaries: JSON.parse(JSON.stringify(state.diaries)), expenses: JSON.parse(JSON.stringify(state.expenses)), schedules: JSON.parse(JSON.stringify(state.schedules)), benefitList: JSON.parse(JSON.stringify(state.benefitList)), unlimitedBenefits: JSON.parse(JSON.stringify(state.unlimitedBenefits)) });
+  state.seasonLabel = nextTitle.trim(); state.schedules = {}; state.expenses = []; state.diaries = []; state.preSeasonFixedSpend = 0; state.benefitList.forEach(b => b.used = 0); state.unlimitedBenefits.oceanworld.used = 0; state.unlimitedBenefits.cablecar.used = 0;
+  viewingArchiveIndex = null; document.getElementById('archiveViewBanner').classList.add('hidden'); saveState(); closeSettingsModal(); initRenderAll(); showToast(`🎉 [${state.seasonLabel}] 새 시즌이 시작되었습니다!`);
 }
-
-function downloadFullBackupFile() {
-  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `스키시즌_통합백업_${todayIsoGlobal}.json`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-  showToast('백업 파일(.json)이 기기에 저장되었습니다.');
-}
-
+function downloadFullBackupFile() { const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' }); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `스키시즌_통합백업_${todayIsoGlobal}.json`; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url); showToast('백업 파일(.json)이 기기에 저장되었습니다.'); }
 function handleRestoreBackupFile(e) {
-  const file = e.target.files?.[0];
-  if (!file) return;
+  const file = e.target.files?.[0]; if (!file) return;
   const reader = new FileReader();
   reader.onload = ev => {
     try {
-      const parsed = JSON.parse(ev.target.result);
-      if (!parsed || typeof parsed !== 'object' || !parsed.gearSpecs) {
-        throw new Error('올바른 스키 앱 백업 파일이 아닙니다.');
-      }
+      const parsed = JSON.parse(ev.target.result); if (!parsed || typeof parsed !== 'object' || !parsed.gearSpecs) throw new Error('올바른 스키 앱 백업 파일이 아닙니다.');
       if (!confirm(`백업 파일(${file.name})로 현재 데이터를 복원하시겠습니까?`)) return;
-      pushAutoSnapshot('파일 백업 복원 전');
-      state = mergeRemoteOrCachedState(parsed);
-      viewingArchiveIndex = null;
-      document.getElementById('archiveViewBanner').classList.add('hidden');
-      saveState();
-      closeSettingsModal();
-      initRenderAll();
-      showToast('✅ 백업 파일에서 모든 데이터가 복원되었습니다!');
-    } catch (err) {
-      alert('백업 복원 실패: ' + err.message);
-    }
+      pushAutoSnapshot('파일 백업 복원 전'); state = mergeRemoteOrCachedState(parsed); viewingArchiveIndex = null; document.getElementById('archiveViewBanner').classList.add('hidden');
+      saveState(); closeSettingsModal(); initRenderAll(); showToast('✅ 백업 파일에서 모든 데이터가 복원되었습니다!');
+    } catch (err) { alert('백업 복원 실패: ' + err.message); }
   };
-  reader.readAsText(file);
-  e.target.value = '';
+  reader.readAsText(file); e.target.value = '';
 }
-
-async function saveGasUrlAndSync() {
-  state.gasUrl = document.getElementById('gasUrlInput').value.trim() || DEFAULT_GAS_URL;
-  saveState(false);
-  closeSettingsModal();
-  await pushToGasCloud(true);
-}
-
-async function manualForceSyncNow() {
-  if (!isAppUnlocked) return;
-  showToast('☁️ 구글 시트에서 최신 기기 데이터를 동기화 중...');
-  await pullFromGasCloud(true);
-}
-
+async function saveGasUrlAndSync() { state.gasUrl = document.getElementById('gasUrlInput').value.trim() || DEFAULT_GAS_URL; saveState(false); closeSettingsModal(); await pushToGasCloud(true); }
+async function manualForceSyncNow() { if (!isAppUnlocked) return; showToast('☁️ 구글 시트에서 최신 기기 데이터를 동기화 중...'); await pullFromGasCloud(true); }
 async function pushToGasCloud(showAlert = false) {
-  if (!isAppUnlocked) return;
-  const token = getStoredSessionToken();
-  const syncText = document.getElementById('syncText');
-  if (syncText) syncText.textContent = '전송중..';
-
+  if (!isAppUnlocked) return; const token = getStoredSessionToken(), syncText = document.getElementById('syncText'); if (syncText) syncText.textContent = '전송중..';
   try {
-    const res = await postToGasApi({
-      action: 'SYNC_STATE',
-      token: token,
-      payload: state
-    });
-    if (handleUnauthorizedResponse(res)) return;
-    if (res && res.ok) {
-      if (syncText) syncText.textContent = '동기화됨';
-      if (showAlert) showToast('📤 구글 시트 클라우드로 안전하게 저장되었습니다!');
-    } else {
-      if (syncText) syncText.textContent = '저장오류';
-      if (showAlert) showToast('⚠️ ' + (res?.error || '클라우드 저장에 실패했습니다.'));
-    }
-  } catch (e) {
-    if (syncText) syncText.textContent = '오프라인';
-    if (showAlert) showToast('네트워크 연결이 끊겨 로컬에만 저장되었습니다.');
-  }
+    const res = await postToGasApi({ action: 'SYNC_STATE', token: token, payload: state }); if (handleUnauthorizedResponse(res)) return;
+    if (res && res.ok) { if (syncText) syncText.textContent = '동기화됨'; if (showAlert) showToast('📤 구글 시트 클라우드로 안전하게 저장되었습니다!'); }
+    else { if (syncText) syncText.textContent = '저장오류'; if (showAlert) showToast('⚠️ ' + (res?.error || '클라우드 저장에 실패했습니다.')); }
+  } catch (e) { if (syncText) syncText.textContent = '오프라인'; if (showAlert) showToast('네트워크 연결이 끊겨 로컬에만 저장되었습니다.'); }
 }
-
 async function pullFromGasCloud(forceOverwrite = false) {
-  if (!isAppUnlocked) return;
-  const token = getStoredSessionToken();
-  const syncText = document.getElementById('syncText');
-  if (syncText) syncText.textContent = '불러오는중';
-
+  if (!isAppUnlocked) return; const token = getStoredSessionToken(), syncText = document.getElementById('syncText'); if (syncText) syncText.textContent = '불러오는중';
   try {
-    const res = await postToGasApi({
-      action: 'GET_STATE',
-      token: token
-    });
-    if (handleUnauthorizedResponse(res)) return;
-
+    const res = await postToGasApi({ action: 'GET_STATE', token: token }); if (handleUnauthorizedResponse(res)) return;
     if (res && res.ok && res.payload) {
-      const remote = res.payload;
-      const localTs = Number(state.lastUpdatedTs) || 0;
-      const remoteTs = Number(remote.lastUpdatedTs) || 0;
-
+      const remote = res.payload, localTs = Number(state.lastUpdatedTs) || 0, remoteTs = Number(remote.lastUpdatedTs) || 0;
       if (forceOverwrite || localTs === 0 || remoteTs > localTs) {
-        const keepTab = state.currentTab || 'home';
-        const keepWp = state.customWallpaper;
-        state = mergeRemoteOrCachedState(remote);
-        if (!state.customWallpaper && keepWp) state.customWallpaper = keepWp;
-        state.currentTab = keepTab;
-        safeStorage.set(STORAGE_KEY, JSON.stringify(state));
-        initRenderAll();
-        if (forceOverwrite) showToast('✅ 최신 클라우드 데이터로 동기화 완료!');
+        const keepTab = state.currentTab || 'home', keepWp = state.customWallpaper; state = mergeRemoteOrCachedState(remote);
+        if (!state.customWallpaper && keepWp) state.customWallpaper = keepWp; state.currentTab = keepTab;
+        safeStorage.set(STORAGE_KEY, JSON.stringify(state)); initRenderAll(); if (forceOverwrite) showToast('✅ 최신 클라우드 데이터로 동기화 완료!');
       }
     }
     if (syncText) syncText.textContent = '동기화됨';
-  } catch (e) {
-    if (syncText) syncText.textContent = '로컬모드';
-  }
+  } catch (e) { if (syncText) syncText.textContent = '로컬모드'; }
 }
 
 function initRenderAll() {
-  document.body.setAttribute('data-theme', state.uiTheme || 'navy');
-  applyCustomWallpaperRender();
-  document.getElementById('expDate').value = todayIsoGlobal;
-  document.getElementById('diaryDate').value = todayIsoGlobal;
-
-  startLiveDigitalClock();
-  applyHeaderLabels();
-  renderHomeDashboard();
-  renderSlopeOpenBoard();
-  renderArrivalPredictor();
-  renderSlopeGuide();
-  renderMapPoiButtons();
-  renderCalendar();
-  renderGearSpecs();
-  renderBenefits();
-  renderNextSeasonMemos();
-  setExpenseViewMode(state.expenseViewMode || 'ALL');
-  renderDiaryMemberChips();
-  renderDiarySlopeChips();
-  renderKidProfileTabsRow();
+  document.body.setAttribute('data-theme', state.uiTheme || 'navy'); applyCustomWallpaperRender();
+  document.getElementById('expDate').value = todayIsoGlobal; document.getElementById('diaryDate').value = todayIsoGlobal;
+  startLiveDigitalClock(); applyHeaderLabels(); renderHomeDashboard(); renderSlopeOpenBoard(); renderArrivalPredictor(); renderSlopeGuide();
+  renderMapPoiButtons(); renderCalendar(); renderGearSpecs(); renderBenefits(); renderNextSeasonMemos();
+  setExpenseViewMode(state.expenseViewMode || 'ALL'); renderDiaryActivityChips(); recalcDiaryActivityTimeSplit();
+  renderDiaryMemberChips(); renderDiarySlopeChips(); renderKidProfileTabsRow();
   document.getElementById('awardTargetKidLabel').textContent = state.selectedBadgeMember || '아빠';
-  renderCharBadgeAwardChips();
-  renderGrowthAndBadges();
-  switchMainTab(state.currentTab || 'home');
-  lucide.createIcons();
+  renderCharBadgeAwardChips(); renderGrowthAndBadges(); switchMainTab(state.currentTab || 'home'); lucide.createIcons();
 }
 
-window.addEventListener('DOMContentLoaded', () => {
-  lucide.createIcons();
-  initAuthGate();
-});
-
-document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && isAppUnlocked) {
-    pullFromGasCloud(false);
-  }
-});
+window.addEventListener('DOMContentLoaded', () => { lucide.createIcons(); initAuthGate(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && isAppUnlocked) pullFromGasCloud(false); });
