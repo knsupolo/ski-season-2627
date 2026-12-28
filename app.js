@@ -1,5 +1,5 @@
 // =========================================================================
-// 스키 시즌 정복 v7.0 - app.js (통합 출격 기록 + 활동별 시간 누적 + 시즌패스 앞/뒷면 전체화면 뷰어)
+// 스키 시즌 정복 v7.1 - app.js (12-29: 빠르게 열기·기기 먼저 저장 + 💾 저장 버튼) (통합 출격 기록 + 활동별 시간 누적 + 시즌패스 앞/뒷면 전체화면 뷰어)
 // =========================================================================
 const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxz_f7IDUyKD6kBcRuRNhygIrbe0Sls40q2Jb4VbT0kpZGJ4Y78DBjpm6zheZJqt3_q/exec';
 const STORAGE_KEY = 'VIVALDI_2627_FAMILY_SKI_APP_V66';
@@ -523,8 +523,21 @@ function enterOfflineLocalMode() {
   showToast('오프라인 로컬 모드로 열렸습니다.');
 }
 
+// v7.1 (2026-12-29) 빠르게 열기: 이 기기에 입장권이 있으면 서버를 기다리지 않고 기기 기록으로 바로 열고,
+// 뒤에서 서버에 입장권 확인 + 최신 기록 받기 (입장권이 끝났으면 그때 잠금 화면). 서버 왕복 2번 → 기다림 0번.
 async function initAuthGate() {
   const existingToken = getStoredSessionToken();
+  if (existingToken) {
+    isAppUnlocked = true; state = loadLocalCachedState();
+    document.getElementById('authLockOverlay').classList.add('hidden');
+    document.getElementById('appMainWrapper').classList.remove('hidden');
+    initRenderAll(); fetchSkiWeather(false); refreshSaveBadge();
+    (async () => {
+      if (isDirty()) await pushToGasCloud(false);   // 지난번에 못 올린 기록부터 올림
+      await pullFromGasCloud(false);
+    })();
+    return;
+  }
   try {
     const statusRes = await postToGasApi({ action: 'STATUS' });
     if (!statusRes || statusRes.ok === false) return showLockScreen('offline');
@@ -578,7 +591,7 @@ async function submitLoginPassword(e) {
   } catch (err) { showAuthError('서버와 연결할 수 없습니다.'); } finally { btn.disabled = false; btn.textContent = '잠금 해제'; }
 }
 
-function lockAppImmediately() { hideAuthError(); showLockScreen('login', 0); showToast('🔒 화면이 잠겼습니다.'); }
+function lockAppImmediately() { if (isAppUnlocked && isDirty()) pushToGasCloud(false); hideAuthError(); showLockScreen('login', 0); showToast('🔒 화면이 잠겼습니다.'); }
 async function logoutCurrentDevice() {
   const tok = getStoredSessionToken(); clearStoredSessionToken(); closeSettingsModal(); showLockScreen('login', 0);
   if (tok) { try { await postToGasApi({ action: 'LOGOUT', token: tok }); } catch (e) {} }
@@ -629,13 +642,34 @@ function getActiveData() {
   return state;
 }
 
+// v7.1 (2026-12-29) 기기 먼저 저장: 고칠 때마다 이 기기에만 바로 저장하고, 서버(구글 시트)에는
+//   ① 위쪽 💾 버튼 ② 앱서랍으로 나갈 때 ③ 화면을 닫거나 다른 앱으로 갈 때 ④ 5분마다 한꺼번에 올림.
+//   올리지 못한 기록은 '저장 안 됨' 표시가 남고, 다음에 열 때 먼저 올림.
+const DIRTY_KEY = 'VIVALDI_2627_DIRTY_V71';
+let dirtyVer = 0;
+function isDirty() { return !!safeStorage.get(DIRTY_KEY); }
+function refreshSaveBadge(busy) {
+  const t = document.getElementById('syncText'), d = document.getElementById('syncDot');
+  if (!t) return;
+  if (busy) { t.textContent = '저장 중..'; return; }
+  const dirty = isDirty();
+  t.textContent = dirty ? '💾 저장' : '저장됨';
+  if (d) d.className = 'w-1.5 h-1.5 rounded-full ' + (dirty ? 'bg-amber-400' : 'bg-emerald-400');
+}
 function saveState(syncCloud = true) {
   if (!isAppUnlocked) return;
   if (viewingArchiveIndex !== null) { showToast('과거 시즌 열람 중입니다. 수정하려면 현재 시즌으로 복귀하세요.'); return; }
   state.lastUpdatedTs = Date.now(); safeStorage.set(STORAGE_KEY, JSON.stringify(state));
-  const syncEl = document.getElementById('syncText'); if (syncEl) syncEl.textContent = '동기화됨';
-  if (syncCloud && state.gasUrl) pushToGasCloud(false);
+  if (syncCloud && state.gasUrl) { dirtyVer++; safeStorage.set(DIRTY_KEY, String(Date.now())); }
+  refreshSaveBadge();
 }
+// 저절로 저장: 화면을 닫거나 다른 앱으로 갈 때, 5분마다, 인터넷이 다시 연결될 때
+setInterval(() => { if (isAppUnlocked && isDirty()) pushToGasCloud(false); }, 5 * 60 * 1000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && isAppUnlocked && isDirty()) pushToGasCloud(false, true); });
+window.addEventListener('pagehide', () => { if (isAppUnlocked && isDirty()) pushToGasCloud(false, true); });
+window.addEventListener('online', () => { if (isAppUnlocked && isDirty()) pushToGasCloud(false); });
+// 앱서랍 버튼 메뉴로 나갈 때: 저장을 끝낸 뒤 이동 (drawer-button.js v2.1)
+window.appDrawerBeforeLeave = () => (isAppUnlocked && isDirty() ? pushToGasCloud(false) : Promise.resolve());
 
 function getCurrentResort() { const d = getActiveData(); return RESORT_PRESETS[d.resortId] || RESORT_PRESETS.vivaldi; }
 function showToast(msg) {
@@ -1884,14 +1918,37 @@ function handleRestoreBackupFile(e) {
   reader.readAsText(file); e.target.value = '';
 }
 async function saveGasUrlAndSync() { state.gasUrl = document.getElementById('gasUrlInput').value.trim() || DEFAULT_GAS_URL; saveState(false); closeSettingsModal(); await pushToGasCloud(true); }
-async function manualForceSyncNow() { if (!isAppUnlocked) return; showToast('☁️ 구글 시트에서 최신 기기 데이터를 동기화 중...'); await pullFromGasCloud(true); }
-async function pushToGasCloud(showAlert = false) {
-  if (!isAppUnlocked) return; const token = getStoredSessionToken(), syncText = document.getElementById('syncText'); if (syncText) syncText.textContent = '전송중..';
-  try {
-    const res = await postToGasApi({ action: 'SYNC_STATE', token: token, payload: state }); if (handleUnauthorizedResponse(res)) return;
-    if (res && res.ok) { if (syncText) syncText.textContent = '동기화됨'; if (showAlert) showToast('📤 구글 시트 클라우드로 안전하게 저장되었습니다!'); }
-    else { if (syncText) syncText.textContent = '저장오류'; if (showAlert) showToast('⚠️ ' + (res?.error || '클라우드 저장에 실패했습니다.')); }
-  } catch (e) { if (syncText) syncText.textContent = '오프라인'; if (showAlert) showToast('네트워크 연결이 끊겨 로컬에만 저장되었습니다.'); }
+// 💾 버튼: 저장 안 된 기록이 있으면 먼저 올리고 최신 기록 받기 / 없으면 서버 기록으로 새로 고침 (예전과 같음)
+async function manualForceSyncNow() {
+  if (!isAppUnlocked) return;
+  if (isDirty()) { const ok = await pushToGasCloud(true); if (ok) await pullFromGasCloud(false); return; }
+  showToast('☁️ 구글 시트에서 최신 기기 데이터를 동기화 중...'); await pullFromGasCloud(true);
+}
+let pushing = null;
+function pushToGasCloud(showAlert = false, leaving = false) {
+  if (!isAppUnlocked) return Promise.resolve(false);
+  if (pushing) return pushing;   // 이미 올리는 중이면 그 결과를 같이 기다림
+  pushing = (async () => {
+    const token = getStoredSessionToken(), ver = dirtyVer; refreshSaveBadge(true);
+    try {
+      const body = JSON.stringify({ action: 'SYNC_STATE', token: token, payload: state });
+      const url = (state && state.gasUrl) ? state.gasUrl : DEFAULT_GAS_URL;
+      // 화면을 닫는 중이면 작은 기록은 keepalive 로 (닫혀도 끝까지 가게)
+      const res = await (await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body, keepalive: leaving && body.length < 60000 })).json();
+      if (handleUnauthorizedResponse(res)) return false;
+      if (res && res.ok) {
+        if (ver === dirtyVer) safeStorage.remove(DIRTY_KEY);   // 올리는 동안 또 고쳤으면 '저장 안 됨' 그대로
+        if (showAlert) showToast('📤 구글 시트 클라우드로 안전하게 저장되었습니다!');
+        return true;
+      }
+      if (showAlert) showToast('⚠️ ' + (res?.error || '클라우드 저장에 실패했습니다. 기록은 이 기기에 남아 있어요.'));
+      return false;
+    } catch (e) {
+      if (showAlert) showToast('인터넷이 안 돼서 이 기기에만 저장했어요. 연결되면 다시 💾 눌러 주세요.');
+      return false;
+    } finally { pushing = null; refreshSaveBadge(); }
+  })();
+  return pushing;
 }
 async function pullFromGasCloud(forceOverwrite = false) {
   if (!isAppUnlocked) return; const token = getStoredSessionToken(), syncText = document.getElementById('syncText'); if (syncText) syncText.textContent = '불러오는중';
@@ -1899,14 +1956,16 @@ async function pullFromGasCloud(forceOverwrite = false) {
     const res = await postToGasApi({ action: 'GET_STATE', token: token }); if (handleUnauthorizedResponse(res)) return;
     if (res && res.ok && res.payload) {
       const remote = res.payload, localTs = Number(state.lastUpdatedTs) || 0, remoteTs = Number(remote.lastUpdatedTs) || 0;
+      // 이 기기에 아직 안 올린 기록이 있으면 덮어쓰지 않음 (💾 저장 뒤에 받음)
+      if (isDirty() && !forceOverwrite) { refreshSaveBadge(); return; }
       if (forceOverwrite || localTs === 0 || remoteTs > localTs) {
         const keepTab = state.currentTab || 'home', keepWp = state.customWallpaper; state = mergeRemoteOrCachedState(remote);
         if (!state.customWallpaper && keepWp) state.customWallpaper = keepWp; state.currentTab = keepTab;
         safeStorage.set(STORAGE_KEY, JSON.stringify(state)); initRenderAll(); if (forceOverwrite) showToast('✅ 최신 클라우드 데이터로 동기화 완료!');
       }
     }
-    if (syncText) syncText.textContent = '동기화됨';
-  } catch (e) { if (syncText) syncText.textContent = '로컬모드'; }
+    refreshSaveBadge();
+  } catch (e) { if (syncText) syncText.textContent = isDirty() ? '💾 저장' : '로컬모드'; }
 }
 
 function initRenderAll() {
@@ -1920,7 +1979,7 @@ function initRenderAll() {
   renderCharBadgeAwardChips(); renderGrowthAndBadges(); switchMainTab(state.currentTab || 'home'); lucide.createIcons();
 }
 
-window.addEventListener('DOMContentLoaded', () => { lucide.createIcons(); initAuthGate(); });
+window.addEventListener('DOMContentLoaded', () => { try { lucide.createIcons(); } catch (e) { /* 아이콘 못 받아도 앱은 열림 */ } initAuthGate(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && isAppUnlocked) pullFromGasCloud(false); });
 
 

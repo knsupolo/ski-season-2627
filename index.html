@@ -2,12 +2,13 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<style id="zg-inline">/* 확대 막기 (2026-12-29): 1배 고정·두 번 톡톡 확대 막기·가로 넘침 잘라 냄 */html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}body,a,button,input,select,textarea,label,summary,[role="button"]{touch-action:manipulation}@supports (overflow-x:clip){html,body{overflow-x:clip}}@supports not (overflow-x:clip){body{overflow-x:hidden}}</style>
+<script src="https://knsupolo.github.io/app-drawer/zoom-guard.js?v=1.0" async></script>
   <title>스키 시즌 정복 v7.0 | 가족 리조트 작전본부</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://unpkg.com/lucide@latest" defer></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
@@ -16,6 +17,8 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <meta name="theme-color" content="#5ab4ff">
+<!-- 12/29 빠르게 열기: Tailwind 실시간 변환기(cdn) 대신 미리 만든 tw.css (만드는 법: README 참고) -->
+<link rel="stylesheet" href="tw.css?v=7.1">
 </head>
 <body data-theme="navy" class="antialiased">
   <div id="customWallpaperBg" class="hidden"></div>
@@ -87,7 +90,7 @@
           </div>
           <div class="flex items-center space-x-1 shrink-0">
             <button onclick="toggleAllAccordionsInCurrentTab()" class="px-2 py-1.5 rounded-lg sub-box text-[10px] font-bold text-t-sub active:scale-95">펼침/접기</button>
-            <button onclick="manualForceSyncNow()" id="syncBadge" class="flex items-center space-x-1 px-2 py-1.5 rounded-lg sub-box text-[10px] font-bold text-emerald-400 active:scale-95" title="터치하여 지금 클라우드 동기화">
+            <button onclick="manualForceSyncNow()" id="syncBadge" class="flex items-center space-x-1 px-2 py-1.5 rounded-lg sub-box text-[10px] font-bold text-emerald-400 active:scale-95" title="눌러서 지금 서버에 저장">
               <span id="syncDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
               <span id="syncText">동기화</span>
             </button>
@@ -1008,7 +1011,7 @@
     <div class="bg-slate-800 border border-sky-500/40 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-bold text-center"><span id="toastMsg">저장되었습니다.</span></div>
   </div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=7.1"></script>
   <!-- 앱서랍으로 돌아가는 버튼 (모양은 app-drawer/drawer-button.js 한 곳에서 관리) -->
   <script src="https://knsupolo.github.io/app-drawer/drawer-button.js" defer></script>
 </body>
