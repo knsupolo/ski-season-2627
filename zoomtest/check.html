@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>넘침 점검</title>
+<body style="margin:0;font:12px monospace;background:#ddd">
+<iframe id="f" style="width:390px;height:700px;border:0;background:#fff;display:block"></iframe>
+<pre id="o" style="white-space:pre-wrap;padding:6px;margin:0"></pre>
+<script>
+var p=new URLSearchParams(location.search).get('p')||'orig.html',w=+(new URLSearchParams(location.search).get('w')||390);
+var f=document.getElementById('f');f.style.width=w+'px';f.src=p;
+function run(){var d=f.contentDocument,W=d.documentElement.clientWidth,out=[];
+ d.querySelectorAll('body *').forEach(function(el){var r=el.getBoundingClientRect();if(!r.width||r.right<=W+1)return;
+  var q=el.parentElement,clip=false;while(q&&q!==d.body){var cs=f.contentWindow.getComputedStyle(q);if(cs.overflowX!=='visible'){if(q.getBoundingClientRect().right<=W+1){clip=true;break}}q=q.parentElement}
+  if(!clip&&f.contentWindow.getComputedStyle(el).position!=='fixed')out.push((el.tagName+'#'+(el.id||'')+'.'+String(el.className).slice(0,70))+' R='+Math.round(r.right)+' W='+Math.round(r.width))});
+ document.getElementById('o').textContent='W='+W+' scrollW='+d.documentElement.scrollWidth+' bodyScrollW='+d.body.scrollWidth+'\n넘침 '+out.length+'개\n'+out.slice(0,25).join('\n')}
+f.onload=function(){setTimeout(run,3500)};
+</script>
