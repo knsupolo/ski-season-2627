@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>스키 시즌 정복 v7.0 | 가족 리조트 작전본부</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../style.css" />
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="theme-color" content="#5ab4ff">
+</head>
+<body data-theme="navy" class="antialiased">
+  <div id="customWallpaperBg" class="hidden"></div>
+  <div id="customWallpaperOverlay" class="hidden"></div>
+
+  <!-- 전체 화면 가족 비밀번호 잠금 오버레이 -->
+  <div id="authLockOverlay" class="fixed inset-0 z-[100] bg-slate-950/98 backdrop-blur-xl flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-sky-500/30 rounded-3xl max-w-sm w-full p-6 space-y-5 shadow-2xl">
+      <div class="text-center space-y-2">
+        <div class="w-14 h-14 rounded-2xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center mx-auto text-sky-400">
+          <i data-lucide="lock" class="w-7 h-7"></i>
+        </div>
+        <h2 id="authTitleText" class="text-lg font-black text-white">가족 리조트 작전본부 잠금</h2>
+        <p id="authSubtitleText" class="text-xs text-slate-400 leading-relaxed">서버와 보안 연결을 확인하고 있습니다...</p>
+      </div>
+      <div id="authLoadingBox" class="py-4 text-center text-xs font-bold text-sky-400 animate-pulse">🔐 보안 상태 확인 중...</div>
+      <form id="authCreateForm" onsubmit="submitCreatePassword(event)" class="hidden space-y-3">
+        <div>
+          <label class="text-[11px] font-bold text-slate-300 block mb-1">새 가족 공용 비밀번호 (6자 이상)</label>
+          <input id="createPwInput1" type="password" minlength="6" required placeholder="비밀번호 6자 이상 입력" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-3 text-sm text-white focus:border-sky-400 outline-none" />
+        </div>
+        <div>
+          <label class="text-[11px] font-bold text-slate-300 block mb-1">비밀번호 다시 입력 (확인)</label>
+          <input id="createPwInput2" type="password" minlength="6" required placeholder="동일한 비밀번호 재입력" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-3 text-sm text-white focus:border-sky-400 outline-none" />
+        </div>
+        <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer py-1">
+          <input id="rememberDeviceCreate" type="checkbox" checked class="w-4 h-4 rounded accent-sky-500" />
+          <span>이 기기 기억하기 (30일간 자동 로그인 유지)</span>
+        </label>
+        <button type="submit" id="createPwSubmitBtn" class="touch-btn w-full rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-sm shadow-lg active:scale-95 transition">가족 비밀번호 만들기 및 입장</button>
+      </form>
+      <form id="authLoginForm" onsubmit="submitLoginPassword(event)" class="hidden space-y-3">
+        <div>
+          <label class="text-[11px] font-bold text-slate-300 block mb-1">가족 공용 비밀번호</label>
+          <input id="loginPwInput" type="password" required placeholder="비밀번호를 입력하세요" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-3 text-sm text-white focus:border-sky-400 outline-none" />
+        </div>
+        <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer py-1">
+          <input id="rememberDeviceLogin" type="checkbox" checked class="w-4 h-4 rounded accent-sky-500" />
+          <span>이 기기 기억하기 (해제 시 창 닫으면 다시 잠금)</span>
+        </label>
+        <button type="submit" id="loginPwSubmitBtn" class="touch-btn w-full rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-sm shadow-lg active:scale-95 transition">잠금 해제</button>
+      </form>
+      <div id="authErrorBox" class="hidden p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs font-bold text-rose-300 text-center leading-relaxed"></div>
+      <div id="authOfflineFallbackBox" class="hidden pt-2 border-t border-slate-800 text-center">
+        <button type="button" onclick="enterOfflineLocalMode()" class="touch-btn w-full rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-slate-300 active:scale-95">오프라인 상태로 이 기기 저장 기록만 보기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 메인 앱 래퍼 -->
+  <div id="appMainWrapper" class="hidden">
+    <div id="archiveViewBanner" class="hidden sticky top-0 z-50 bg-amber-500 text-slate-950 px-4 py-2 text-xs font-black flex items-center justify-between shadow-lg">
+      <span id="archiveViewBannerText">📂 과거 시즌 기록 열람 중</span>
+      <button onclick="returnToCurrentSeason()" class="px-3 py-1 rounded-lg bg-slate-950 text-amber-300 text-[11px] font-black active:scale-95">현재 시즌으로 복귀</button>
+    </div>
+
+    <header class="sticky top-0 z-40 theme-header">
+      <div class="max-w-5xl mx-auto px-3.5 md:px-6 pt-2.5 pb-2 space-y-2">
+        <div class="flex items-center justify-between gap-1.5">
+          <div class="flex items-center space-x-1.5 min-w-0">
+            <button onclick="switchMainTab('home')" class="w-8 h-8 rounded-xl bg-t-accent flex items-center justify-center shadow-md shrink-0 active:scale-95">
+              <i data-lucide="snowflake" class="w-4 h-4"></i>
+            </button>
+            <h1 id="headerSeasonTitle" onclick="editSeasonTitlePrompt()" class="text-sm md:text-base font-black tracking-tight text-t-main truncate cursor-pointer hover:underline">26/27 스키 시즌 정복</h1>
+            <button onclick="editSeasonTitlePrompt()" class="text-t-muted hover:text-t-accent p-0.5 shrink-0" title="제목 수정">
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+            </button>
+            <span id="headerResortBadge" class="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-400 border border-sky-500/30 shrink-0">비발디</span>
+          </div>
+          <div class="flex items-center space-x-1 shrink-0">
+            <button onclick="toggleAllAccordionsInCurrentTab()" class="px-2 py-1.5 rounded-lg sub-box text-[10px] font-bold text-t-sub active:scale-95">펼침/접기</button>
+            <button onclick="manualForceSyncNow()" id="syncBadge" class="flex items-center space-x-1 px-2 py-1.5 rounded-lg sub-box text-[10px] font-bold text-emerald-400 active:scale-95" title="터치하여 지금 클라우드 동기화">
+              <span id="syncDot" class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              <span id="syncText">동기화</span>
+            </button>
+            <button onclick="lockAppImmediately()" aria-label="화면 잠금" title="즉시 잠금" class="w-8 h-8 rounded-lg sub-box flex items-center justify-center text-amber-400 hover:border-amber-400 active:scale-95 transition">
+              <i data-lucide="lock" class="w-4 h-4"></i>
+            </button>
+            <button onclick="openSettingsModal()" aria-label="설정" class="w-8 h-8 rounded-lg sub-box flex items-center justify-center text-t-sub hover:text-t-accent active:scale-95 transition">
+              <i data-lucide="settings" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <div id="headerProfileChips" class="flex items-center space-x-1.5 overflow-x-auto hide-scrollbar py-0.5"></div>
+          <nav class="hidden md:flex items-center space-x-1 sub-box p-1 rounded-xl shrink-0">
+            <button onclick="switchMainTab('home')" id="desk-nav-home" class="desk-nav-btn px-2.5 py-1.5 rounded-lg text-xs font-black bg-t-accent flex items-center space-x-1"><i data-lucide="home" class="w-3.5 h-3.5"></i><span>홈</span></button>
+            <button onclick="switchMainTab('ops')" id="desk-nav-ops" class="desk-nav-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-t-muted flex items-center space-x-1"><i data-lucide="compass" class="w-3.5 h-3.5"></i><span>작전·날씨</span></button>
+            <button onclick="switchMainTab('gear')" id="desk-nav-gear" class="desk-nav-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-t-muted flex items-center space-x-1"><i data-lucide="calendar-check" class="w-3.5 h-3.5"></i><span>일정·장비</span></button>
+            <button onclick="switchMainTab('benefits')" id="desk-nav-benefits" class="desk-nav-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-t-muted flex items-center space-x-1"><i data-lucide="ticket" class="w-3.5 h-3.5"></i><span>혜택·가계부</span></button>
+            <button onclick="switchMainTab('growth')" id="desk-nav-growth" class="desk-nav-btn px-2.5 py-1.5 rounded-lg text-xs font-bold text-t-muted flex items-center space-x-1"><i data-lucide="trophy" class="w-3.5 h-3.5"></i><span>성장·뱃지</span></button>
+          </nav>
+        </div>
+      </div>
+      <div class="marquee-wrap py-1 text-[11px] font-bold">
+        <div class="marquee-track">
+          <span id="resortHoursMarqueeText1" class="pr-12">⛷️ [비발디파크] 11/27(금) 개장 ~ 27.03.01(월) 폐장 · 스키 주간 09:00~17:30 / 야간 19:00~23:00 · 오션월드 윈터 10:30~20:00</span>
+          <span id="resortHoursMarqueeText2" class="pr-12" aria-hidden="true">⛷️ [비발디파크] 11/27(금) 개장 ~ 27.03.01(월) 폐장 · 스키 주간 09:00~17:30 / 야간 19:00~23:00 · 오션월드 윈터 10:30~20:00</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-lg md:max-w-5xl mx-auto px-3.5 md:px-6 pt-3">
+      <!-- TAB 0: 홈 -->
+      <section id="tab-home" class="tab-panel space-y-2.5">
+        <div class="glass-card rounded-3xl p-4 shadow-xl">
+          <div class="grid grid-cols-12 gap-3 items-stretch">
+            <div class="col-span-7 flex flex-col justify-between space-y-2">
+              <div>
+                <div class="flex items-center justify-between gap-1">
+                  <div class="flex items-center space-x-1 min-w-0">
+                    <p id="openingDateLabel" class="text-[10px] sm:text-[11px] font-bold text-t-muted truncate">개장 26.11.27 · 폐장 27.03.01</p>
+                    <button onclick="editOpeningDate()" class="text-[10px] font-bold text-t-accent underline shrink-0">수정</button>
+                  </div>
+                  <span id="homeVisitSummary" class="text-[10px] font-black px-2 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shrink-0">출격 0회</span>
+                </div>
+                <div class="flex items-baseline justify-between gap-1 mt-0.5">
+                  <h2 id="openingDdayHero" class="text-xl sm:text-2xl font-black text-t-main tracking-tight leading-tight">26/27 D-Day +4</h2>
+                  <span id="closingDdaySub" class="text-[10px] font-extrabold text-amber-400 shrink-0">폐장 D-90</span>
+                </div>
+              </div>
+              <div id="multiClockWidgetBox" onclick="cycleClockWidgetStyle()" title="터치하여 시계 스타일 전환 (5종)" class="flex-1 min-h-[84px] rounded-2xl sub-box px-3 py-2 flex flex-col items-center justify-center relative cursor-pointer active:scale-98 transition border border-sky-500/25">
+                <div class="w-full flex items-center justify-between mb-1">
+                  <span id="clockStyleBadge" class="text-[9px] font-black px-1.5 py-0.5 rounded bg-sky-500/20 text-t-accent">전자시계</span>
+                  <span class="text-[9px] text-t-muted flex items-center space-x-0.5"><i data-lucide="refresh-cw" class="w-2.5 h-2.5"></i><span>스타일전환</span></span>
+                </div>
+                <div id="multiClockContainer" class="w-full flex-1 flex items-center justify-center"></div>
+              </div>
+              <div class="flex items-center space-x-1.5">
+                <a href="https://www.sonohotelsresorts.com/skiboard/status" target="_blank" rel="noopener noreferrer" class="flex-1 h-9 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-400 text-[10px] font-black flex items-center justify-center space-x-1 active:scale-95">
+                  <i data-lucide="video" class="w-3.5 h-3.5"></i><span>캠·운영</span>
+                </a>
+                <button onclick="openVehicleModal()" title="차량·타이어 설정" class="w-9 h-9 rounded-xl sub-box flex items-center justify-center text-emerald-400 hover:border-emerald-400 active:scale-95 shrink-0">
+                  <i data-lucide="car-front" class="w-4 h-4"></i>
+                </button>
+                <a href="https://www.sonohotelsresorts.com/skiboard/guidemap" target="_blank" rel="noopener noreferrer" title="비발디 공식 가이드맵" class="w-9 h-9 rounded-xl sub-box flex items-center justify-center text-t-accent hover:border-sky-400 active:scale-95 shrink-0">
+                  <i data-lucide="map" class="w-4 h-4"></i>
+                </a>
+              </div>
+            </div>
+            <div class="col-span-5 flex flex-col justify-between">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-[10px] font-black text-t-sub flex items-center space-x-1"><i data-lucide="id-card" class="w-3 h-3 text-t-accent"></i><span>시즌패스 전체화면</span></span>
+              </div>
+              <div id="homeQuickPassBar" class="grid grid-cols-2 gap-1.5 flex-1"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-12 gap-2.5 items-stretch">
+          <div class="col-span-7 glass-card rounded-2xl p-3 shadow-lg flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[11px] font-black text-t-sub">📅 다음 출격 일정</span>
+              <button onclick="switchMainTab('gear')" class="text-[10px] font-bold text-t-accent underline">달력</button>
+            </div>
+            <div id="homeNextTripsList" class="space-y-1 flex-1 flex flex-col justify-center"></div>
+          </div>
+          <div class="col-span-5 glass-card rounded-2xl p-3 shadow-lg flex flex-col justify-between">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[11px] font-black text-t-sub">❄️ 슬로프 기상</span>
+              <button onclick="switchMainTab('ops')" class="text-[10px] font-bold text-t-accent underline">오픈현황</button>
+            </div>
+            <div id="homeTwoDayWeatherGrid" class="grid grid-cols-2 gap-1.5 flex-1"></div>
+          </div>
+        </div>
+
+        <div class="glass-card rounded-2xl overflow-hidden shadow-lg">
+          <button type="button" onclick="toggleAccordion('acc-home-notice')" class="w-full px-3.5 py-2.5 flex items-center justify-between text-left">
+            <div class="flex items-center space-x-2 min-w-0 pr-2">
+              <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 text-[10px] font-black shrink-0">중요공지</span>
+              <span id="homeMainPinnedNoticeText" class="text-xs font-bold text-t-main line-clamp-2 break-all">정설 시간(17:30~19:00) 전 슬로프 리프트 운행 중단</span>
+            </div>
+            <i data-lucide="chevron-down" id="icon-acc-home-notice" class="w-4 h-4 text-t-muted shrink-0 transition-transform"></i>
+          </button>
+          <div id="acc-home-notice" class="accordion-body hidden px-3.5 pb-3.5 pt-2 border-t border-slate-700/30 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] text-t-muted">★ 별표를 누르면 홈 화면 메인 공지 1개로 고정됩니다.</span>
+              <a href="https://www.sonohotelsresorts.com/skiboard" target="_blank" rel="noopener noreferrer" class="text-[10px] font-black text-t-accent underline flex items-center space-x-0.5"><span>공식 공지</span><i data-lucide="external-link" class="w-3 h-3"></i></a>
+            </div>
+            <div class="flex space-x-1.5">
+              <input id="homeNoticeInput" type="text" placeholder="공지 내용 또는 공지 링크(https://...) 붙여넣기" class="flex-1 input-box rounded-xl px-3 py-1.5 text-xs" />
+              <button onclick="addHomeNotice()" class="px-3 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs shrink-0">등록</button>
+            </div>
+            <div id="homeNoticeList" class="space-y-1 max-h-36 overflow-y-auto"></div>
+          </div>
+        </div>
+
+        <footer class="pt-1 pb-2 space-y-1.5">
+          <div class="grid grid-cols-5 gap-1.5">
+            <a href="tel:033-439-8490" class="py-1.5 px-1 rounded-xl glass-card flex flex-col items-center justify-center space-y-0.5 active:scale-95"><i data-lucide="ticket" class="w-3.5 h-3.5 text-sky-400"></i><span class="text-[9px] font-black text-t-main">매표소</span></a>
+            <a href="tel:1588-4888" class="py-1.5 px-1 rounded-xl glass-card flex flex-col items-center justify-center space-y-0.5 active:scale-95"><i data-lucide="phone" class="w-3.5 h-3.5 text-emerald-400"></i><span class="text-[9px] font-black text-t-main">리조트</span></a>
+            <a href="tel:033-439-7022" class="py-1.5 px-1 rounded-xl glass-card flex flex-col items-center justify-center space-y-0.5 active:scale-95"><i data-lucide="waves" class="w-3.5 h-3.5 text-cyan-400"></i><span class="text-[9px] font-black text-t-main">오션월드</span></a>
+            <a href="tel:033-439-8585" class="py-1.5 px-1 rounded-xl glass-card flex flex-col items-center justify-center space-y-0.5 active:scale-95"><i data-lucide="snowflake" class="w-3.5 h-3.5 text-indigo-400"></i><span class="text-[9px] font-black text-t-main">스노위</span></a>
+            <button type="button" onclick="openB1MallModal()" class="py-1.5 px-1 rounded-xl glass-card flex flex-col items-center justify-center space-y-0.5 active:scale-95"><i data-lucide="store" class="w-3.5 h-3.5 text-amber-400"></i><span class="text-[9px] font-black text-t-main">B1지하몰</span></button>
+          </div>
+          <div class="text-center">
+            <button onclick="copyResortAddress()" class="text-[10px] text-t-muted hover:text-t-accent inline-flex items-center space-x-1"><span>강원특별자치도 홍천군 서면 한치골길 262 (비발디파크)</span><i data-lucide="copy" class="w-2.5 h-2.5"></i></button>
+          </div>
+        </footer>
+      </section>
+
+      <!-- TAB 1: 작전·날씨 -->
+      <section id="tab-ops" class="tab-panel hidden grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+        <div class="space-y-3.5">
+          <div class="glass-card rounded-2xl p-4 shadow-xl">
+            <div class="flex items-center justify-between mb-2.5">
+              <div class="flex items-center space-x-2"><i data-lucide="cloud-snow" class="w-5 h-5 text-t-accent"></i><h2 id="weatherCardTitle" class="text-sm font-black text-t-main">홍천 비발디파크 설질 & 기상</h2></div>
+              <button onclick="fetchSkiWeather(true)" class="px-2.5 py-1 rounded-lg sub-box text-[11px] font-bold text-t-accent flex items-center space-x-1 active:scale-95"><i data-lucide="refresh-cw" class="w-3 h-3"></i><span>갱신</span></button>
+            </div>
+            <div class="mb-2.5 p-3 rounded-xl sub-box flex items-center justify-between">
+              <div>
+                <span id="todaySnowBadge" class="inline-block text-[11px] font-black px-2 py-0.5 rounded bg-t-accent mb-1">기상 조회중...</span>
+                <p id="todayOutfitTip" class="text-xs text-t-sub font-semibold leading-snug">슬로프 기온·바람·적설량을 분석합니다.</p>
+              </div>
+              <div class="text-right shrink-0 ml-2">
+                <div id="todayTempBig" class="text-xl font-black text-t-main">--°/--°</div>
+                <div id="todayWindInfo" class="text-[11px] text-t-accent font-bold">풍속 --m/s</div>
+              </div>
+            </div>
+            <div id="weatherForecastGrid" class="grid grid-cols-4 gap-2"></div>
+            <p id="weatherUpdatedAt" class="text-[10px] text-t-muted text-right mt-1.5">기준: 설정된 스키장 좌표</p>
+          </div>
+
+          <div class="glass-card rounded-2xl p-4 shadow-xl space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center space-x-2"><i data-lucide="layers" class="w-4 h-4 text-t-accent"></i><h3 class="text-xs font-black text-t-main">전 슬로프 오픈 현황 (컬러=오픈 / 흑백=대기)</h3></div>
+              <a href="https://www.sonohotelsresorts.com/skiboard/status" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-500 font-black text-[10px] flex items-center space-x-1 shrink-0 active:scale-95"><i data-lucide="video" class="w-3 h-3"></i><span>공식현황·캠</span></a>
+            </div>
+            <p id="slopeOpenSummaryText" class="text-[11px] text-t-muted">전체 9면 중 3면 오픈 중 · 각 슬로프를 터치하면 오픈/미오픈 상태를 변경할 수 있습니다.</p>
+            <div id="slopeOpenStatusBoard" class="grid grid-cols-3 gap-2"></div>
+          </div>
+
+          <div class="glass-card rounded-2xl overflow-hidden shadow-lg">
+            <button type="button" onclick="toggleAccordion('acc-slope')" class="touch-btn w-full px-4 py-3.5 flex items-center justify-between text-left">
+              <div class="flex items-center space-x-2"><i data-lucide="mountain-snow" class="w-4 h-4 text-emerald-400"></i><span class="text-xs font-black text-t-main">슬로프 난이도 분류 & 아이별 레벨 추천</span></div>
+              <div class="flex items-center space-x-2"><span class="text-[10px] font-bold text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded">레벨 조절</span><i data-lucide="chevron-down" id="icon-acc-slope" class="w-4 h-4 text-t-muted transition-transform"></i></div>
+            </button>
+            <div id="acc-slope" class="accordion-body hidden px-4 pb-4 pt-2 border-t border-slate-700/30 space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-bold text-t-sub">아이별 현재 스키 레벨</span>
+                <div class="flex items-center space-x-1.5">
+                  <a href="https://www.sonohotelsresorts.com/skiboard/guidemap" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg bg-t-accent text-[10px] font-black">🗺️ 슬로프맵</a>
+                  <button onclick="resetKidLevelsToDefault()" class="px-2 py-1 rounded-lg sub-box text-[10px] font-black text-amber-400 flex items-center space-x-1 active:scale-95"><i data-lucide="rotate-ccw" class="w-3 h-3"></i><span>복원</span></button>
+                </div>
+              </div>
+              <div id="crewStrategyBanner" class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-t-main leading-relaxed"></div>
+              <div id="kidLevelCards" class="space-y-2"></div>
+              <div id="slopeCatalogBox" class="p-3 rounded-xl sub-box space-y-2 text-[11px] text-t-sub"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-3.5">
+          <div class="glass-card rounded-2xl overflow-hidden shadow-lg">
+            <button type="button" onclick="toggleAccordion('acc-arrival')" class="touch-btn w-full px-4 py-3.5 flex items-center justify-between text-left">
+              <div class="flex items-center space-x-2"><i data-lucide="car" class="w-4 h-4 text-amber-400"></i><span class="text-xs font-black text-t-main">수원 출발 시간 입력 & 예상 도착시간 계산</span></div>
+              <div class="flex items-center space-x-2"><span id="arrivalSummaryChip" class="text-[11px] font-black text-amber-400 bg-amber-500/15 px-2 py-0.5 rounded">도착 --:--</span><i data-lucide="chevron-down" id="icon-acc-arrival" class="w-4 h-4 text-t-muted transition-transform"></i></div>
+            </button>
+            <div id="acc-arrival" class="accordion-body hidden px-4 pb-4 pt-2 border-t border-slate-700/30 space-y-3">
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="setDayType('weekday')" id="dayType-weekday" class="touch-btn rounded-xl text-xs font-black border">평일 출발 (원활)</button>
+                <button onclick="setDayType('weekend')" id="dayType-weekend" class="touch-btn rounded-xl text-xs font-black border">주말·성수기 (정체)</button>
+              </div>
+              <div>
+                <label class="text-[11px] text-t-muted font-bold block mb-1.5">수원 자택 예상 출발 시각 직접 선택</label>
+                <div class="flex items-center space-x-2">
+                  <input id="customDepartureTimeInput" type="time" value="06:30" onblur="setDepartureTime(this.value)" onchange="setDepartureTime(this.value)" class="flex-1 input-box rounded-xl px-3 py-2.5 text-sm font-black" />
+                  <button type="button" onclick="setDepartureTimeNow()" class="touch-btn px-3 py-2.5 rounded-xl sub-box text-xs font-black text-t-accent shrink-0 active:scale-95">지금 출발</button>
+                </div>
+              </div>
+              <div id="arrivalPredictionBox" class="p-3 rounded-xl sub-box space-y-1.5 text-xs"></div>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-2xl overflow-hidden shadow-lg">
+            <button type="button" onclick="toggleAccordion('acc-map', true)" class="touch-btn w-full px-4 py-3.5 flex items-center justify-between text-left">
+              <div class="flex items-center space-x-2"><i data-lucide="compass" class="w-4 h-4 text-rose-400"></i><span class="text-xs font-black text-t-main">리조트 지도 · 시설안내 & 실시간 위치추적</span></div>
+              <div class="flex items-center space-x-2"><span id="compassHeadingChip" class="text-[10px] font-bold text-rose-400 bg-rose-500/15 px-2 py-0.5 rounded">실시간 추적</span><i data-lucide="chevron-down" id="icon-acc-map" class="w-4 h-4 text-t-muted transition-transform"></i></div>
+            </button>
+            <div id="acc-map" class="accordion-body hidden px-4 pb-4 pt-2 border-t border-slate-700/30 space-y-2.5">
+              <div class="flex items-center justify-between gap-1.5">
+                <a href="https://www.sonohotelsresorts.com/skiboard/status" target="_blank" rel="noopener noreferrer" class="flex-1 py-1.5 px-2 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-400 text-[10px] font-black flex items-center justify-center space-x-1"><i data-lucide="video" class="w-3 h-3"></i><span>실시간 온라인캠 (7개 슬로프)</span></a>
+                <a href="https://www.sonohotelsresorts.com/skiboard/guidemap" target="_blank" rel="noopener noreferrer" class="flex-1 py-1.5 px-2 rounded-lg bg-t-accent text-[10px] font-black flex items-center justify-center space-x-1"><span>🗺️ 공식 가이드맵</span><i data-lucide="external-link" class="w-3 h-3"></i></a>
+              </div>
+              <div id="mapPoiButtonsBar" class="flex items-center space-x-1.5 overflow-x-auto pb-1.5" style="-webkit-overflow-scrolling: touch;"></div>
+              <div id="vivaldiMap"></div>
+              <p id="mapStatusText" class="text-[11px] text-t-muted leading-snug">[내 위치+방향]을 누르면 이동할 때마다 지도가 내 위치와 방향을 따라 움직입니다.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: 일정·장비 -->
+      <section id="tab-gear" class="tab-panel hidden grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+        <div class="glass-card rounded-2xl p-4 shadow-xl">
+          <div class="flex items-center justify-between mb-2.5">
+            <div class="flex items-center space-x-2"><i data-lucide="calendar-days" class="w-5 h-5 text-t-accent"></i><h2 class="text-sm font-black text-t-main">통합 출격 캘린더</h2></div>
+            <div class="flex items-center space-x-1">
+              <button onclick="goCalendarToday()" class="px-2 py-1 rounded-lg bg-t-accent text-[10px] font-black active:scale-95 mr-1">오늘</button>
+              <button onclick="changeCalMonth(-1)" class="w-8 h-8 rounded-lg sub-box flex items-center justify-center text-t-sub active:scale-95"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+              <span id="calMonthLabel" class="text-xs font-black text-t-main px-1.5">2026년 12월</span>
+              <button onclick="changeCalMonth(1)" class="w-8 h-8 rounded-lg sub-box flex items-center justify-center text-t-sub active:scale-95"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+            </div>
+          </div>
+          <div class="flex items-center justify-between text-[10px] mb-2 px-1 text-t-muted">
+            <div class="flex items-center space-x-2">
+              <span class="flex items-center space-x-1"><span class="w-2 h-2 rounded-full bg-amber-400"></span><span>예정</span></span>
+              <span class="flex items-center space-x-1"><span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>확정</span></span>
+              <span class="flex items-center space-x-1"><span class="w-2 h-2 rounded-full bg-sky-400"></span><span>완료(방문반영)</span></span>
+            </div>
+            <div id="calendarLegendKids" class="flex items-center space-x-1"></div>
+          </div>
+          <div class="grid grid-cols-7 text-center text-[11px] font-bold text-t-muted py-1">
+            <span class="text-rose-400">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="text-sky-400">토</span>
+          </div>
+          <div id="calendarGrid" class="grid grid-cols-7 gap-1 mt-1"></div>
+          <p class="text-[10px] text-t-muted text-center mt-2">💡 달력의 날짜를 누르면 스키·오션월드·스노위랜드·케이블카 일정을 예약·수정할 수 있습니다.</p>
+          <div id="upcomingScheduleList" class="mt-3 pt-2.5 border-t border-slate-700/30 space-y-1.5"></div>
+        </div>
+
+        <div class="glass-card rounded-2xl p-4 shadow-xl space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-2"><i data-lucide="shield-check" class="w-5 h-5 text-indigo-400"></i><h2 class="text-sm font-black text-t-main">4인 가족 주력 장비 스펙</h2></div>
+            <span class="text-[10px] font-bold text-indigo-400 bg-indigo-500/15 px-2 py-0.5 rounded">현역 스펙</span>
+          </div>
+          <div id="gearSpecListBox" class="space-y-2.5"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: 혜택·가계부 -->
+      <section id="tab-benefits" class="tab-panel hidden grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+        <div class="space-y-3.5">
+          <div class="glass-card rounded-2xl p-4 shadow-xl">
+            <div class="flex items-center justify-between mb-1.5">
+              <div class="flex items-center space-x-2"><i data-lucide="coffee" class="w-5 h-5 text-amber-400"></i><h2 class="text-sm font-black text-t-main">시즌패스 무료·할인 혜택 스탬프</h2></div>
+              <button onclick="openAddBenefitModal()" class="px-2 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-400 text-[10px] font-black active:scale-95">+ 혜택 추가</button>
+            </div>
+            <p class="text-[11px] text-t-muted mb-3">아이콘 터치로 차감/복구 · 각 혜택별 이용시간을 확인하세요.</p>
+            <div id="dynamicBenefitsContainer" class="space-y-3"></div>
+            <div class="grid grid-cols-2 gap-2 mt-3">
+              <div class="p-3 rounded-xl sub-box flex flex-col justify-between">
+                <div>
+                  <span class="text-[10px] font-bold text-cyan-400 block">무제한 · 아쿠아슈즈 필수</span>
+                  <h4 class="text-xs font-black text-t-main mt-0.5">🏊 오션월드 · 찜질방</h4>
+                  <span class="text-[10px] text-amber-400 font-bold block mt-0.5">⏰ 12/5(토)~ 10:30~20:00</span>
+                  <span class="text-[9px] text-t-muted block">※ 12/1~2 휴장 · 12/3~4 10:00~18:00</span>
+                  <p id="count-oceanworld" class="text-xs font-black text-cyan-400 mt-1">누적 0회</p>
+                </div>
+                <div class="flex space-x-1.5 mt-2">
+                  <button onclick="adjustUnlimitedBenefit('oceanworld', -1)" class="touch-btn w-11 rounded-lg input-box font-black text-sm">-1</button>
+                  <button onclick="adjustUnlimitedBenefit('oceanworld', 1)" class="touch-btn flex-1 rounded-lg bg-cyan-500/20 border border-cyan-500/40 text-cyan-400 font-black text-xs">+1회 적립</button>
+                </div>
+              </div>
+              <div class="p-3 rounded-xl sub-box flex flex-col justify-between">
+                <div>
+                  <span class="text-[10px] font-bold text-emerald-400 block">무제한 · 일반캐빈</span>
+                  <h4 class="text-xs font-black text-t-main mt-0.5">🚡 삼악산 케이블카</h4>
+                  <span class="text-[10px] text-t-muted block mt-0.5">⏰ 09:00~18:00 (발권 17시마감)</span>
+                  <p id="count-cablecar" class="text-xs font-black text-emerald-400 mt-1">누적 0회</p>
+                </div>
+                <div class="flex space-x-1.5 mt-2">
+                  <button onclick="adjustUnlimitedBenefit('cablecar', -1)" class="touch-btn w-11 rounded-lg input-box font-black text-sm">-1</button>
+                  <button onclick="adjustUnlimitedBenefit('cablecar', 1)" class="touch-btn flex-1 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 font-black text-xs">+1회 적립</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-2xl overflow-hidden shadow-lg">
+            <button type="button" onclick="toggleAccordion('acc-oceanworld-guide')" class="touch-btn w-full px-4 py-3.5 flex items-center justify-between text-left">
+              <div class="flex items-center space-x-2"><i data-lucide="waves" class="w-4 h-4 text-cyan-400"></i><span class="text-xs font-black text-t-main">오션월드 운영 일정 · 필수 복장 & 주의사항</span></div>
+              <div class="flex items-center space-x-1.5"><span class="text-[10px] font-black text-cyan-400 bg-cyan-500/15 px-2 py-0.5 rounded">필독</span><i data-lucide="chevron-down" id="icon-acc-oceanworld-guide" class="w-4 h-4 text-t-muted transition-transform"></i></div>
+            </button>
+            <div id="acc-oceanworld-guide" class="accordion-body hidden px-4 pb-4 pt-2 border-t border-slate-700/30 space-y-2.5 text-[11px] text-t-sub">
+              <div class="p-2.5 rounded-xl sub-box space-y-1">
+                <p class="font-black text-cyan-400">⏰ 2026~2027 시즌별 운영시간</p>
+                <p>• <strong class="text-rose-400">12/1(화) ~ 12/2(수):</strong> 휴장 (미운영)</p>
+                <p>• <strong>12/3(목) ~ 12/4(금):</strong> 10:00 ~ 18:00 (로우시즌 잔여 운영)</p>
+                <p>• <strong class="text-emerald-400">12/5(토) ~ 27.03.01(월):</strong> <strong>10:30 ~ 20:00</strong> 연장 운영 (오후 정설 후 이용 가능)</p>
+                <p>• <strong>운영 시설:</strong> 파도풀·워터플랙스·실내슬라이드·유수풀·키즈풀·파라오스파 (야외 노천탕·텀블웨이브 운휴)</p>
+              </div>
+              <div class="p-2.5 rounded-xl sub-box space-y-1">
+                <p class="font-black text-amber-400">👟 필수 지참물 & 가족 입장 규정</p>
+                <p>• <strong class="text-amber-300">아쿠아 슈즈 의무 착용:</strong> 운동화·샌들·슬리퍼 불가, 미착용 시 풀장·어트랙션 제한</p>
+                <p>• <strong>복장·타월:</strong> 수영복(래쉬가드)·수모(야구모자·두건 가능) 필수 / 시즌권 타월 1장 무료 (추가 1,500원)</p>
+                <p>• <strong class="text-rose-400">남녀 동반 제한:</strong> 만 4세 이상 남녀 사우나·샤워실·탈의실 동반 입장 불가 (미만 시 생년월일 증빙 필요)</p>
+                <p>• <strong>반입 및 결제:</strong> 모든 음식물 반입 금지 (물·PET·캔 가능) / 카드·삼성페이 바로 결제 / 퇴장 후 재입장 불가</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-2xl overflow-hidden shadow-lg">
+            <button type="button" onclick="toggleAccordion('acc-snowyland-guide')" class="touch-btn w-full px-4 py-3.5 flex items-center justify-between text-left">
+              <div class="flex items-center space-x-2"><i data-lucide="snowflake" class="w-4 h-4 text-indigo-400"></i><span class="text-xs font-black text-t-main">스노위랜드 운영시간 · 신장별 탑승 제한표</span></div>
+              <i data-lucide="chevron-down" id="icon-acc-snowyland-guide" class="w-4 h-4 text-t-muted transition-transform"></i>
+            </button>
+            <div id="acc-snowyland-guide" class="accordion-body hidden px-4 pb-4 pt-2 border-t border-slate-700/30 space-y-2.5 text-[11px] text-t-sub">
+              <div class="p-2.5 rounded-xl sub-box space-y-1">
+                <p class="font-black text-cyan-400">⏰ 운영시간 & 할인 안내</p>
+                <p>• <strong>월~목·일요일:</strong> 09:00 ~ 18:00 / <strong>금·토요일:</strong> 09:00 ~ 20:00</p>
+                <p>• <strong>정상 요금:</strong> 주중 대인·소인 43,000원(키즈 20,000원) / 주말 48,000원(키즈 23,000원)</p>
+                <p>• <strong>추가 할인:</strong> 기명회원 45% · 무기명 35% · 제휴카드(신한/KB/NH/하나) 20% (본인+동반3인)</p>
+              </div>
+              <div class="p-2.5 rounded-xl sub-box space-y-1">
+                <p class="font-black text-amber-400">📏 신장별 어트랙션 탑승 기준 (9종)</p>
+                <p>• <strong>109cm 이하(24개월~):</strong> 스노위 미니(단독 가능) / 토네이도·래프팅·키즈·뉴키즈(부모 동반) / 코스터·레이싱·포대썰매(불가)</p>
+                <p>• <strong>110cm ~ 119cm:</strong> 토네이도·래프팅·로우스피드·키즈·뉴키즈(단독 가능) / 코스터(부모 동반) / 미니·하이스피드·포대썰매(불가)</p>
+                <p>• <strong>120cm 이상:</strong> 8종 전체 가능 (하이스피드 120~130cm 미만 부모 동반) / 스노위 미니(탑승 불가)</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-2xl p-4 shadow-lg">
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center space-x-2"><i data-lucide="notebook-pen" class="w-4 h-4 text-amber-400"></i><h3 class="text-xs font-black text-t-main">다음 시즌(27/28) 구매 대비 전략 메모장</h3></div>
+              <span class="text-[10px] font-bold text-amber-400 bg-amber-500/15 px-2 py-0.5 rounded">새 시즌에도 유지됨</span>
+            </div>
+            <div class="flex space-x-1.5 mb-2.5">
+              <input id="nextSeasonMemoInput" type="text" placeholder="내년 시즌권 구매 시 놓치지 말아야 할 내용 메모" class="flex-1 input-box rounded-xl px-3 py-2 text-xs" />
+              <button onclick="addNextSeasonMemo()" class="touch-btn px-3.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs shrink-0 active:scale-95">메모</button>
+            </div>
+            <div id="nextSeasonMemoList" class="space-y-1.5 max-h-48 overflow-y-auto"></div>
+          </div>
+        </div>
+
+        <div class="space-y-3.5">
+          <div class="glass-card rounded-2xl overflow-hidden shadow-lg">
+            <button type="button" onclick="toggleAccordion('acc-budget')" class="touch-btn w-full px-4 py-3.5 flex items-center justify-between text-left">
+              <div class="flex items-center space-x-2"><i data-lucide="wallet" class="w-4 h-4 text-emerald-400"></i><span class="text-xs font-black text-t-main">주행거리(km) · 실주유 연비 & 리조트 가계부</span></div>
+              <div class="flex items-center space-x-2"><span id="budgetHeaderChip" class="text-[11px] font-black text-emerald-400 bg-emerald-500/15 px-2 py-0.5 rounded">0km · 0만</span><i data-lucide="chevron-down" id="icon-acc-budget" class="w-4 h-4 text-t-muted transition-transform"></i></div>
+            </button>
+            <div id="acc-budget" class="accordion-body hidden px-4 pb-4 pt-2 border-t border-slate-700/30 space-y-3">
+              <div class="p-3 rounded-xl sub-box space-y-2.5">
+                <div class="flex items-center justify-between">
+                  <span id="kmRouteTitle" class="text-xs font-black text-t-accent">🚗 수원 ↔ 비발디 왕복 거리 적립</span>
+                  <button onclick="editRoundTripKm()" class="text-[10px] font-bold text-t-muted underline">왕복거리 수정</button>
+                </div>
+                <div class="grid grid-cols-3 gap-2 text-center">
+                  <div class="input-box p-2 rounded-lg"><span class="text-[10px] text-t-muted block">왕복 기준</span><strong id="roundTripKmText" class="text-xs font-black text-t-main">220 km</strong></div>
+                  <div class="input-box p-2 rounded-lg"><span class="text-[10px] text-t-muted block">다녀온 횟수</span><strong id="tripCountForKmText" class="text-xs font-black text-emerald-400">0 회</strong></div>
+                  <div class="input-box p-2 rounded-lg"><span class="text-[10px] text-t-muted block">누적 적립 거리</span><strong id="totalAccumulatedKmText" class="text-xs font-black text-t-accent">0 km</strong></div>
+                </div>
+                <div class="pt-2 border-t border-slate-700/30 space-y-2">
+                  <div class="flex items-center justify-between">
+                    <p id="fuelTollCalcInfo" class="text-[10px] text-t-sub font-bold leading-relaxed"></p>
+                    <button type="button" onclick="toggleFuelCalcPanel()" class="text-[10px] font-black text-t-accent underline shrink-0">⛽ 실주유 연비역산</button>
+                  </div>
+                  <div id="fuelCalcPanel" class="hidden p-2.5 rounded-xl input-box space-y-2 text-[11px]">
+                    <p class="font-black text-amber-400">⛽ 주유 영수증 기반 실제 연비 역산</p>
+                    <div class="grid grid-cols-2 gap-1.5">
+                      <div><label class="text-[9px] text-t-muted block">주유 금액(원)</label><input id="fcAmount" type="number" value="70000" oninput="previewReverseFuelEff()" class="w-full sub-box rounded-lg px-2 py-1 text-xs font-bold" /></div>
+                      <div><label class="text-[9px] text-t-muted block">휘발유 단가(원/L)</label><input id="fcPrice" type="number" value="1819" oninput="previewReverseFuelEff()" class="w-full sub-box rounded-lg px-2 py-1 text-xs font-bold" /></div>
+                      <div><label class="text-[9px] text-t-muted block">실 주행거리(km)</label><input id="fcDrivenKm" type="number" value="360" oninput="previewReverseFuelEff()" class="w-full sub-box rounded-lg px-2 py-1 text-xs font-bold" /></div>
+                      <div>
+                        <label class="text-[9px] text-t-muted block">주행가능거리 변화(전→후)</label>
+                        <div class="flex items-center space-x-1">
+                          <input id="fcRangeBefore" type="number" value="120" oninput="previewReverseFuelEff()" class="w-1/2 sub-box rounded-lg px-1.5 py-1 text-xs font-bold" />
+                          <span>→</span>
+                          <input id="fcRangeAfter" type="number" value="347" oninput="previewReverseFuelEff()" class="w-1/2 sub-box rounded-lg px-1.5 py-1 text-xs font-bold" />
+                        </div>
+                      </div>
+                    </div>
+                    <div class="flex items-center justify-between pt-1">
+                      <span id="fcPreviewResult" class="text-[10px] font-black text-emerald-400">역산 연비: 15.25 km/L (왕복 26,240원)</span>
+                      <button type="button" onclick="applyReversedFuelStats()" class="px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 font-black text-[10px]">차량연비 적용</button>
+                    </div>
+                  </div>
+                  <!-- v7.1: 1회 왕복 유류비+톨비 세트 버튼 (날짜가 토·일·공휴일이면 다자녀 20% 톨비 자동 적용) -->
+                  <button type="button" onclick="quickAddOneTripFuelAndToll()" class="touch-btn w-full py-2.5 px-2 rounded-lg bg-emerald-500 text-slate-950 font-black text-[11px] active:scale-95">🚗 + 1회 왕복 (유류비 + 톨비) 한 번에 기록</button>
+                  <div class="grid grid-cols-3 gap-1.5">
+                    <button type="button" onclick="quickUpdateFuelPrice()" class="touch-btn py-2 px-1 rounded-lg input-box text-amber-400 font-black text-[10px] active:scale-95">⛽ 주유단가 변경</button>
+                    <button type="button" onclick="quickUpdateTollBase()" class="touch-btn py-2 px-1 rounded-lg input-box text-sky-400 font-black text-[10px] active:scale-95">🛣️ 톨비 기준 변경</button>
+                    <button type="button" onclick="quickAddOneTripFuelOnly()" class="touch-btn py-2 px-1 rounded-lg input-box text-t-sub font-black text-[10px] active:scale-95">+ 유류비만</button>
+                  </div>
+                </div>
+              </div>
+              <div class="p-3 rounded-xl sub-box">
+                <div class="flex justify-between items-baseline mb-1">
+                  <span class="text-[11px] text-t-muted font-bold">총 누적 지출 (사전장비 + 현장경비)</span>
+                  <span id="totalSeasonSpendText" class="text-base font-black text-t-main">0원</span>
+                </div>
+                <div class="w-full h-2 bg-slate-700/40 rounded-full overflow-hidden my-1.5">
+                  <div id="budgetProgressBar" class="h-full bg-emerald-400 transition-all duration-300" style="width: 0%"></div>
+                </div>
+                <div class="flex justify-between text-[11px] text-t-muted">
+                  <span>목표예산 <strong id="seasonBudgetTargetText" class="text-t-main">3,000,000원</strong> <button onclick="editSeasonBudget()" class="underline text-emerald-400 ml-1">변경</button></span>
+                  <span>잔여 <strong id="seasonBudgetRemainText" class="text-emerald-400">3,000,000원</strong></span>
+                </div>
+              </div>
+              <div class="space-y-2 p-3 rounded-xl sub-box">
+                <p class="text-[11px] font-black text-t-main">+ 다녀온 날 경비 기록</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <input id="expDate" type="date" class="input-box rounded-xl px-2.5 py-2 text-xs" />
+                  <select id="expCategory" class="input-box rounded-xl px-2.5 py-2 text-xs font-bold">
+                    <option value="발급·강습·렌탈">발급·강습·렌탈</option>
+                    <option value="오션월드·스노위·케이블카">오션월드·스노위·케이블카</option>
+                    <option value="식비·간식">식비·간식</option>
+                    <option value="주유·통행료">주유·통행료</option>
+                    <option value="장비·소모품">장비·소모품</option>
+                    <option value="기타">기타</option>
+                  </select>
+                </div>
+                <div class="grid grid-cols-3 gap-2">
+                  <input id="expItem" type="text" placeholder="내역 (예: 오션월드 구명조끼/식사)" class="col-span-2 input-box rounded-xl px-3 py-2 text-xs" />
+                  <input id="expAmount" type="number" placeholder="금액(원)" class="input-box rounded-xl px-2.5 py-2 text-xs" />
+                </div>
+                <button onclick="addExpenseRecord()" class="touch-btn w-full rounded-xl bg-emerald-500 text-slate-950 font-black text-xs active:scale-95">지출 저장하기</button>
+              </div>
+              <div class="space-y-2">
+                <div class="grid grid-cols-3 gap-1.5">
+                  <button type="button" onclick="setExpenseViewMode('ALL')" id="expView-ALL" class="py-1.5 rounded-lg text-[11px] font-black bg-t-accent">전체 내역</button>
+                  <button type="button" onclick="setExpenseViewMode('DAILY')" id="expView-DAILY" class="py-1.5 rounded-lg text-[11px] font-bold sub-box text-t-sub">일별 합계</button>
+                  <button type="button" onclick="setExpenseViewMode('MONTHLY')" id="expView-MONTHLY" class="py-1.5 rounded-lg text-[11px] font-bold sub-box text-t-sub">월별 합계</button>
+                </div>
+                <div id="expenseListContainer" class="space-y-1.5 max-h-56 overflow-y-auto"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-2xl overflow-hidden shadow-lg">
+            <button type="button" onclick="toggleAccordion('acc-terms')" class="touch-btn w-full px-4 py-3.5 flex items-center justify-between text-left">
+              <div class="flex items-center space-x-2"><i data-lucide="info" class="w-4 h-4 text-t-accent"></i><span class="text-xs font-black text-t-main">카드 제시 상시할인 업장 & 주의사항</span></div>
+              <i data-lucide="chevron-down" id="icon-acc-terms" class="w-4 h-4 text-t-muted transition-transform"></i>
+            </button>
+            <div id="acc-terms" class="accordion-body hidden px-4 pb-4 pt-2 border-t border-slate-700/30 text-[11px] text-t-sub space-y-1.5">
+              <p>• <strong>상시 할인 (1일 1회):</strong> 장비렌탈 50% · 스노위랜드 30% · 강습 20% · 직영 식음 10%</p>
+              <p>• <strong>직영 식음 업장:</strong> 미채원(구내 7888), 셰프스키친/쉐누(7437), 로딘, 엠브로시아</p>
+              <p>• <strong>자녀 시즌패스 발급:</strong> 1인 5만원 현장결제 (신분증·가족관계증명서 지참, 지정맥 등록 필수)</p>
+              <p class="text-rose-400 font-bold">• 시즌패스 실물 미소지 시 재발급비 1회 20,000원 발생</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: 성장·뱃지 (활동 종류별 누적 시간 + 확장 뱃지 + 통합 출격 기록) -->
+      <section id="tab-growth" class="tab-panel hidden grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+        <div class="glass-card rounded-2xl p-4 shadow-xl">
+          <div class="flex items-center justify-between mb-2.5">
+            <div class="flex items-center space-x-2"><i data-lucide="award" class="w-5 h-5 text-amber-400"></i><h2 class="text-sm font-black text-t-main">가족 4인 활동 누적 & 레벨업 뱃지</h2></div>
+            <span id="kidBadgeCountPill" class="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30">누적 0개</span>
+          </div>
+          <div id="kidProfileTabsRow" class="grid grid-cols-4 gap-1.5 mb-2.5"></div>
+          <p class="text-[10px] text-t-muted mb-2">✨ 기록 없이도 <strong>활동·코스·열정 뱃지를 직접 터치해 `+1` 적립</strong>할 수 있으며, 5개마다 등급(Lv.1→Lv.4)이 오릅니다!</p>
+          <div id="kidStatsSummary" class="grid grid-cols-3 gap-2 mb-2"></div>
+          <!-- 활동 종류별 누적 시간 4종 카드 (v7.0 신설) -->
+          <div id="kidActivityHoursBreakdown" class="grid grid-cols-4 gap-1.5 mb-3"></div>
+          <div class="flex flex-wrap gap-1.5 mb-2.5">
+            <button onclick="setBadgeCategoryFilter('ALL')" id="bCat-ALL" class="bcat-btn px-2.5 py-1 rounded-lg text-[11px] font-black bg-amber-400 text-slate-950">전체</button>
+            <button onclick="setBadgeCategoryFilter('SKILL')" id="bCat-SKILL" class="bcat-btn px-2.5 py-1 rounded-lg text-[11px] font-bold sub-box text-t-sub">🎿 스키·코스</button>
+            <button onclick="setBadgeCategoryFilter('ACT')" id="bCat-ACT" class="bcat-btn px-2.5 py-1 rounded-lg text-[11px] font-bold sub-box text-t-sub">🏊 워터·썰매·케이블카</button>
+            <button onclick="setBadgeCategoryFilter('CHAR')" id="bCat-CHAR" class="bcat-btn px-2.5 py-1 rounded-lg text-[11px] font-bold sub-box text-t-sub">💖 열정·인성</button>
+          </div>
+          <div id="kidBadgesGrid" class="grid grid-cols-3 gap-2"></div>
+        </div>
+
+        <div class="space-y-3.5">
+          <div class="glass-card rounded-2xl overflow-hidden shadow-lg">
+            <button type="button" onclick="toggleAccordion('acc-diary-form')" class="touch-btn w-full px-4 py-3.5 flex items-center justify-between text-left">
+              <div class="flex items-center space-x-2"><i data-lucide="edit-3" class="w-4 h-4 text-indigo-400"></i><span id="diaryFormHeaderTitle" class="text-xs font-black text-t-main">귀가 후 통합 출격 기록 쓰기 & 사진 등록</span></div>
+              <div class="flex items-center space-x-2"><span class="text-[10px] font-bold text-indigo-400 bg-indigo-500/15 px-2 py-0.5 rounded">단독·복합</span><i data-lucide="chevron-down" id="icon-acc-diary-form" class="w-4 h-4 text-t-muted transition-transform"></i></div>
+            </button>
+            <div id="acc-diary-form" class="accordion-body hidden px-4 pb-4 pt-2 border-t border-slate-700/30 space-y-3">
+              <div id="diaryEditModeBanner" class="hidden p-2 rounded-xl bg-amber-500/20 border border-amber-400/50 text-[11px] font-black text-amber-300 flex items-center justify-between">
+                <span>✏️ 기존 출격 기록 수정 중 (종류·시간·내용 변경 가능)</span>
+                <button type="button" onclick="cancelDiaryForm()" class="underline text-xs">수정 취소</button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div><label class="text-[10px] font-bold text-t-muted block mb-1">다녀온 날짜</label><input id="diaryDate" type="date" onchange="syncDiaryHoursFromTimes()" class="w-full input-box rounded-xl px-2.5 py-2 text-xs" /></div>
+                <div><label class="text-[10px] font-bold text-sky-400 block mb-1">현장 도착 시각</label><input id="diaryArriveTime" type="time" value="09:00" onchange="syncDiaryHoursFromTimes()" class="w-full input-box rounded-xl px-2.5 py-2 text-xs font-bold" /></div>
+                <div><label class="text-[10px] font-bold text-emerald-400 block mb-1">현장 출발 시각</label><input id="diaryDepartSkiTime" type="time" value="17:00" onchange="syncDiaryHoursFromTimes()" class="w-full input-box rounded-xl px-2.5 py-2 text-xs font-bold" /></div>
+              </div>
+
+              <!-- 오늘 다녀온 활동 종류 복수 선택 (v7.0 신설) -->
+              <div class="p-2.5 rounded-xl sub-box space-y-2">
+                <div class="flex items-center justify-between">
+                  <label class="text-[10px] font-black text-t-accent">🎯 오늘 다녀온 활동 선택 (단독 또는 복수 선택)</label>
+                  <span id="diaryTotalCalcHoursChip" class="text-[10px] font-black text-emerald-400">총 8시간</span>
+                </div>
+                <div id="diaryActivityChips" class="grid grid-cols-2 gap-1.5"></div>
+                <div id="diaryActivityHoursBox" class="space-y-1.5 pt-1.5 border-t border-slate-700/30"></div>
+              </div>
+
+              <div>
+                <label class="text-[10px] font-bold text-t-muted block mb-1">함께 다녀온 자녀 (모두 해제 시 아빠 단독 출격)</label>
+                <div class="grid grid-cols-3 gap-1.5" id="diaryMembersChips"></div>
+              </div>
+
+              <div id="diarySlopeSection">
+                <label class="text-[10px] font-bold text-t-muted block mb-1">완주한 슬로프 (스키·보드 선택 시 해당)</label>
+                <div id="diarySlopeChips" class="flex flex-wrap gap-1.5"></div>
+              </div>
+
+              <div class="p-2.5 rounded-xl sub-box space-y-2">
+                <div class="flex items-center justify-between">
+                  <label class="text-[10px] font-black text-t-accent flex items-center space-x-1"><i data-lucide="image-plus" class="w-3.5 h-3.5"></i><span>오늘의 추억 사진 등록 (최대 3장)</span></label>
+                  <button type="button" onclick="document.getElementById('diaryPhotoInput').click()" class="px-2.5 py-1 rounded-lg bg-t-accent font-black text-[10px] active:scale-95">+ 사진 선택/촬영</button>
+                  <input id="diaryPhotoInput" type="file" accept="image/*" multiple class="hidden" onchange="handleDiaryPhotoUpload(event)" />
+                </div>
+                <div id="diaryPhotoPreviewGrid" class="grid grid-cols-3 gap-2 empty:hidden"></div>
+              </div>
+
+              <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/25 space-y-2">
+                <div class="flex items-center justify-between">
+                  <label class="text-[10px] font-black text-amber-400">💖 열정·인성 뱃지 원터치 수여 (<span id="awardTargetKidLabel">아빠</span>)</label>
+                  <span class="text-[9px] text-t-muted">누를 때마다 +1 · ↺ 취소</span>
+                </div>
+                <div class="flex flex-wrap gap-1.5" id="charBadgeAwardChips"></div>
+              </div>
+
+              <div>
+                <label class="text-[10px] font-bold text-t-muted block mb-1">가족 통합 출격 메모</label>
+                <textarea id="diaryNote" rows="2" placeholder="오늘의 슬로프·오션월드·스노위랜드·케이블카 컨디션과 가족 에피소드 기록" class="w-full input-box rounded-xl px-3 py-2 text-xs"></textarea>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" onclick="cancelDiaryForm()" class="touch-btn rounded-xl sub-box text-t-sub font-black text-xs active:scale-95">작성 취소</button>
+                <button type="button" id="saveDiarySubmitBtn" onclick="saveVisitDiary()" class="col-span-2 touch-btn rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-black text-xs active:scale-95">출격 기록 저장 & 뱃지 적립</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="glass-card rounded-2xl overflow-hidden shadow-lg">
+            <button type="button" onclick="toggleAccordion('acc-diary-feed')" class="touch-btn w-full px-4 py-3.5 flex items-center justify-between text-left">
+              <div class="flex items-center space-x-2"><i data-lucide="book-open" class="w-4 h-4 text-t-accent"></i><span class="text-xs font-black text-t-main">지난 통합 출격 기록 & 사진 보기</span></div>
+              <div class="flex items-center space-x-2"><span id="diaryFeedCountChip" class="text-[11px] font-black text-t-accent bg-sky-500/15 px-2 py-0.5 rounded">0건</span><i data-lucide="chevron-down" id="icon-acc-diary-feed" class="w-4 h-4 text-t-muted transition-transform"></i></div>
+            </button>
+            <div id="acc-diary-feed" class="accordion-body hidden px-4 pb-4 pt-2 border-t border-slate-700/30 space-y-2.5">
+              <!-- 기록 필터 바 (v7.0 신설) -->
+              <div id="diaryFeedFilterBar" class="flex flex-wrap gap-1"></div>
+              <div id="diaryFeedContainer" class="space-y-2.5"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-40 theme-header border-t border-slate-800 safe-pb">
+      <div class="max-w-lg mx-auto grid grid-cols-5 gap-0.5 px-1.5 pt-1.5">
+        <button onclick="switchMainTab('home')" id="nav-home" class="nav-btn touch-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-t-accent font-black"><i data-lucide="home" class="w-4 h-4 mb-0.5"></i><span class="text-[10px]">홈</span></button>
+        <button onclick="switchMainTab('ops')" id="nav-ops" class="nav-btn touch-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-t-muted"><i data-lucide="compass" class="w-4 h-4 mb-0.5"></i><span class="text-[10px]">작전·날씨</span></button>
+        <button onclick="switchMainTab('gear')" id="nav-gear" class="nav-btn touch-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-t-muted"><i data-lucide="calendar-check" class="w-4 h-4 mb-0.5"></i><span class="text-[10px]">일정·장비</span></button>
+        <button onclick="switchMainTab('benefits')" id="nav-benefits" class="nav-btn touch-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-t-muted"><i data-lucide="ticket" class="w-4 h-4 mb-0.5"></i><span class="text-[10px]">혜택·가계부</span></button>
+        <button onclick="switchMainTab('growth')" id="nav-growth" class="nav-btn touch-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-t-muted"><i data-lucide="trophy" class="w-4 h-4 mb-0.5"></i><span class="text-[10px]">성장·뱃지</span></button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- 통합 출격 캘린더 예약/수정/삭제 팝업 모달 (v7.0: 활동 종류 복수 선택 포함) -->
+  <div id="calendarScheduleModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="glass-card rounded-3xl max-w-sm w-full p-5 space-y-3.5 shadow-2xl my-auto">
+      <div class="flex items-center justify-between border-b border-slate-700/40 pb-2.5">
+        <div><span class="text-[10px] font-black px-2 py-0.5 rounded bg-t-accent">통합 출격 일정 관리</span><h3 id="calModalDateTitle" class="text-base font-black text-t-main mt-1">2026-12-06 일정 설정</h3></div>
+        <button type="button" onclick="closeCalendarScheduleModal()" class="w-8 h-8 rounded-lg sub-box flex items-center justify-center text-t-muted">✕</button>
+      </div>
+      <div class="space-y-1.5">
+        <label class="text-[11px] font-black text-t-sub block">1) 출격 상태 선택 (완료 선택 시 방문횟수 자동 반영)</label>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" onclick="setCalModalStatus('planned')" id="calStBtn-planned" class="touch-btn rounded-xl text-xs font-black border">예정</button>
+          <button type="button" onclick="setCalModalStatus('confirmed')" id="calStBtn-confirmed" class="touch-btn rounded-xl text-xs font-black border">출격 확정</button>
+          <button type="button" onclick="setCalModalStatus('done')" id="calStBtn-done" class="touch-btn rounded-xl text-xs font-black border">다녀옴 완료</button>
+        </div>
+      </div>
+      <div class="space-y-1.5">
+        <label class="text-[11px] font-black text-t-sub block">2) 출격 활동 종류 (단독 또는 콤보 복수 선택)</label>
+        <div id="calModalActivitiesGrid" class="grid grid-cols-2 gap-1.5"></div>
+      </div>
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between">
+          <label class="text-[11px] font-black text-t-sub">3) 동행 자녀 선택 (아빠 기본 포함)</label>
+          <div class="space-x-2">
+            <button type="button" onclick="setCalModalKidsSolo()" class="text-[10px] font-bold text-amber-400 underline">아빠 단독</button>
+            <button type="button" onclick="setCalModalKidsAll()" class="text-[10px] font-bold text-t-muted underline">3명 전원</button>
+          </div>
+        </div>
+        <div id="calModalKidsGrid" class="grid grid-cols-3 gap-2"></div>
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div class="p-2 rounded-xl input-box space-y-1"><span class="text-[10px] font-bold text-sky-400 block">🚗 수원 출발 시각</span><input id="calModalDepartInput" type="time" class="w-full bg-transparent text-xs font-black text-t-main outline-none" /></div>
+        <div class="p-2 rounded-xl input-box space-y-1"><span class="text-[10px] font-bold text-emerald-400 block">🏠 집 도착 시각</span><input id="calModalArriveInput" type="time" class="w-full bg-transparent text-xs font-black text-t-main outline-none" /></div>
+      </div>
+      <div><label class="text-[10px] font-bold text-t-muted block mb-1">일정 메모 (선택)</label><input id="calModalNoteInput" type="text" placeholder="예: 오전 스키 후 오후 오션월드 / 예약 시간" class="w-full input-box rounded-xl px-3 py-2 text-xs" /></div>
+      <div class="grid grid-cols-3 gap-2 pt-1">
+        <button type="button" id="calModalDeleteBtn" onclick="deleteCalendarScheduleFromModal()" class="touch-btn rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-400 font-black text-xs active:scale-95">일정 삭제</button>
+        <button type="button" onclick="saveCalendarScheduleFromModal()" class="col-span-2 touch-btn rounded-xl bg-t-accent font-black text-xs shadow-lg active:scale-95">일정 저장하기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 가계부 상세 내역 팝업 모달 -->
+  <div id="expenseDetailModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-3xl max-w-sm w-full p-5 space-y-3.5 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-700/40 pb-2.5">
+        <div>
+          <span class="text-[10px] font-black px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400">지출 상세 명세</span>
+          <h3 id="expDetailTitle" class="text-base font-black text-t-main mt-1">2026-12-06 지출 내역</h3>
+          <p id="expDetailSub" class="text-xs font-bold text-t-accent">총 0건 · 합계 0원</p>
+        </div>
+        <button type="button" onclick="closeExpenseDetailModal()" class="w-8 h-8 rounded-lg sub-box flex items-center justify-center text-t-muted">✕</button>
+      </div>
+      <div id="expDetailCatSummary" class="flex flex-wrap gap-1.5 empty:hidden"></div>
+      <div id="expDetailList" class="space-y-2 max-h-72 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- B1 지하몰 디렉토리 모달 -->
+  <div id="b1MallModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="glass-card rounded-2xl max-w-md w-full p-5 space-y-3 shadow-2xl my-auto max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-700/40 pb-2.5">
+        <h3 class="text-sm font-black text-t-main flex items-center space-x-2"><i data-lucide="store" class="w-4 h-4 text-amber-400"></i><span>비발디파크 B1 지하몰 · 식당 & 구내전화</span></h3>
+        <button onclick="closeB1MallModal()" class="w-8 h-8 rounded-lg sub-box flex items-center justify-center text-t-muted">✕</button>
+      </div>
+      <p class="text-[10px] text-t-muted">동선: 소노벨 타워 A(체리) ↔ B(오크) ↔ C(파인) ↔ D(메이플) ↔ E(노블리안) ↔ 소노문 ↔ 오션월드 · 번호 터치 시 전화연결</p>
+      <div id="b1MallDirectoryList" class="space-y-2 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- 차량 & 타이어·연비 설정 팝업 모달 -->
+  <div id="vehicleModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl max-w-sm w-full p-5 space-y-3.5 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-700/40 pb-2.5">
+        <h3 class="text-sm font-black text-t-main flex items-center space-x-2"><i data-lucide="car-front" class="w-4 h-4 text-emerald-400"></i><span>출격 차량 · 타이어 & 유류비 설정</span></h3>
+        <button onclick="closeVehicleModal()" class="w-8 h-8 flex items-center justify-center text-t-muted">✕</button>
+      </div>
+      <div class="space-y-2.5 text-xs">
+        <div><label class="text-[10px] font-bold text-t-muted block mb-1">차량 모델</label><input id="vehCarNameInput" type="text" class="w-full input-box rounded-xl px-3 py-2 font-bold" /></div>
+        <div><label class="text-[10px] font-bold text-t-muted block mb-1">장착 타이어 스펙</label><input id="vehTireInput" type="text" class="w-full input-box rounded-xl px-3 py-2 font-bold" /></div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="text-[10px] font-bold text-t-muted block mb-1">평균 원정 연비 (km/L)</label><input id="vehEffInput" type="number" step="0.05" class="w-full input-box rounded-xl px-3 py-2 font-bold" /></div>
+          <div><label class="text-[10px] font-bold text-t-muted block mb-1">휘발유 단가 (원/L)</label><input id="vehPriceInput" type="number" step="1" class="w-full input-box rounded-xl px-3 py-2 font-bold" /></div>
+          <div class="col-span-2"><label class="text-[10px] font-bold text-t-muted block mb-1">평일 왕복 톨비 (원) · 토·일·공휴일은 다자녀 20% 자동 감면</label><input id="vehTollInput" type="number" step="100" class="w-full input-box rounded-xl px-3 py-2 font-bold" /></div>
+        </div>
+        <div class="p-2.5 rounded-xl sub-box text-[11px] text-t-sub">• <strong>다자녀 통행료 혜택:</strong> 3자녀 이상 가구 <strong>20% 감면</strong> (토·일·법정공휴일 재정고속도로 한정, ~2029.08.21)</div>
+      </div>
+      <button onclick="saveVehicleModal()" class="touch-btn w-full rounded-xl bg-emerald-500 text-slate-950 font-black text-xs">차량 설정 저장</button>
+    </div>
+  </div>
+
+  <!-- 가족 개별 시즌권(앞면/뒷면) & 프로필 모달 (v7.0 업그레이드) -->
+  <div id="profileModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="glass-card rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl my-auto max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-700/40 pb-3">
+        <div class="flex items-center space-x-2"><i data-lucide="id-card" class="w-5 h-5 text-t-accent"></i><h3 id="profModalHeaderTitle" class="text-base font-black text-t-main">가족 리조트 프로필 & 시즌권</h3></div>
+        <button onclick="closeProfileModal()" class="w-8 h-8 rounded-lg sub-box flex items-center justify-center text-t-muted"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="grid grid-cols-4 gap-1.5" id="profMemberSwitchBar"></div>
+      <div class="p-3.5 rounded-xl sub-box space-y-3">
+        <div class="flex items-stretch space-x-3.5">
+          <div class="relative w-28 sm:w-32 h-36 rounded-2xl overflow-hidden input-box flex items-center justify-center shrink-0 border-2 border-sky-500/40 shadow-lg">
+            <img id="profAvatarImg" src="" class="hidden w-full h-full object-cover object-top cursor-pointer" onclick="openLightboxPhoto(this.src)" />
+            <i id="profAvatarPlaceholder" data-lucide="user" class="w-10 h-10 text-t-muted"></i>
+            <button type="button" onclick="document.getElementById('profAvatarInput').click()" class="absolute bottom-0 inset-x-0 bg-black/75 text-white text-[10px] font-black py-1 text-center">프로필 사진</button>
+            <input id="profAvatarInput" type="file" accept="image/*" class="hidden" onchange="handleProfileAvatarUpload(event)" />
+          </div>
+          <div class="flex-1 flex flex-col justify-between space-y-2">
+            <div><label class="text-[10px] font-bold text-t-muted block mb-0.5">닉네임</label><input id="profNicknameInput" type="text" placeholder="예: 설원질주자" class="w-full input-box rounded-lg px-2.5 py-1.5 text-xs font-bold" /></div>
+            <div><label class="text-[10px] font-bold text-t-muted block mb-0.5">스키 경력</label><input id="profExpInput" type="text" placeholder="예: 2년차 / 입문" class="w-full input-box rounded-lg px-2.5 py-1.5 text-xs font-bold" /></div>
+            <div><label class="text-[10px] font-bold text-t-muted block mb-0.5">시즌권 권종</label><input id="profPassTypeInput" type="text" placeholder="예: 프리미엄 전일권" class="w-full input-box rounded-lg px-2.5 py-1.5 text-xs font-bold" /></div>
+          </div>
+        </div>
+
+        <!-- 시즌패스 앞면 & 뒷면 촬영/등록 + 전체화면 크게 보기 -->
+        <div class="pt-2.5 border-t border-slate-700/30 space-y-2">
+          <div class="flex items-center justify-between">
+            <p class="text-[11px] font-black text-t-accent">🎫 시즌패스 실물 카드 (앞면 · 뒷면 등록)</p>
+            <button type="button" onclick="openSeasonPassPopup('front')" class="px-2.5 py-1 rounded-lg bg-t-accent font-black text-[10px] flex items-center space-x-1 active:scale-95">
+              <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i><span>전체화면 보기</span>
+            </button>
+          </div>
+
+          <!-- v7.1: 4인 시즌권을 세로로 이어 붙인 긴 이미지 1장 → 자동으로 나눠 앞/뒷면 일괄 등록 -->
+          <button type="button" onclick="document.getElementById('longPassImportInput').click()" class="touch-btn w-full py-2 rounded-xl bg-violet-500/20 border border-violet-400/40 text-violet-300 font-black text-[11px] active:scale-95">📥 긴 이미지 1장으로 가족 시즌권 한 번에 등록 (자녀 순서 → 아빠, 앞/뒤)</button>
+          <input id="longPassImportInput" type="file" accept="image/*" class="hidden" onchange="handleLongPassImageImport(event)" />
+          <div class="grid grid-cols-2 gap-2">
+            <!-- 앞면 카드 슬롯 -->
+            <div class="p-2 rounded-xl input-box space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-black text-sky-400">앞면 (사진·권종)</span>
+                <button type="button" onclick="document.getElementById('profPassFrontInput').click()" class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-400 font-black text-[9px]">📷 앞면등록</button>
+                <input id="profPassFrontInput" type="file" accept="image/*" class="hidden" onchange="handlePassCardPhotoUpload(event, 'front')" />
+              </div>
+              <div onclick="openSeasonPassPopup('front')" class="aspect-[5/8] w-full rounded-lg bg-black/40 border border-slate-700/60 flex items-center justify-center overflow-hidden cursor-pointer">
+                <img id="inlinePassFrontImg" src="" class="hidden w-full h-full object-contain" />
+                <span id="inlinePassFrontEmpty" class="text-[10px] text-t-muted">앞면 미등록</span>
+              </div>
+            </div>
+
+            <!-- 뒷면 카드 슬롯 -->
+            <div class="p-2 rounded-xl input-box space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-[10px] font-black text-emerald-400">뒷면 (바코드·안내)</span>
+                <button type="button" onclick="document.getElementById('profPassBackInput').click()" class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-black text-[9px]">📷 뒷면등록</button>
+                <input id="profPassBackInput" type="file" accept="image/*" class="hidden" onchange="handlePassCardPhotoUpload(event, 'back')" />
+              </div>
+              <div onclick="openSeasonPassPopup('back')" class="aspect-[5/8] w-full rounded-lg bg-black/40 border border-slate-700/60 flex items-center justify-center overflow-hidden cursor-pointer">
+                <img id="inlinePassBackImg" src="" class="hidden w-full h-full object-contain" />
+                <span id="inlinePassBackEmpty" class="text-[10px] text-t-muted">뒷면 미등록</span>
+              </div>
+            </div>
+          </div>
+
+          <label class="flex items-center space-x-2 text-xs font-bold text-t-sub cursor-pointer">
+            <input id="profVeinCheck" type="checkbox" class="w-4 h-4 rounded accent-sky-500" />
+            <span>현장 실물 수령 및 지정맥 등록 완료</span>
+          </label>
+        </div>
+      </div>
+
+      <div id="profAutoCareerStats" class="grid grid-cols-3 gap-2 text-center"></div>
+      <div id="profActivityTimeSummary" class="grid grid-cols-4 gap-1.5 text-center"></div>
+
+      <div class="p-3 rounded-xl sub-box space-y-2">
+        <div class="flex items-center justify-between">
+          <span id="profAlbumCountLabel" class="text-xs font-black text-t-main">📸 개인 리조트 앨범 (0 / 12장)</span>
+          <button type="button" onclick="document.getElementById('profAlbumInput').click()" class="px-2.5 py-1 rounded-lg bg-t-accent text-[10px] font-black active:scale-95">+ 앨범 사진 추가</button>
+          <input id="profAlbumInput" type="file" accept="image/*" multiple class="hidden" onchange="handleProfileAlbumUpload(event)" />
+        </div>
+        <div id="profAlbumGrid" class="grid grid-cols-3 gap-2"></div>
+      </div>
+      <button onclick="saveCurrentProfileModal()" class="touch-btn w-full rounded-xl bg-t-accent font-black text-xs shadow-lg active:scale-95">프로필 & 시즌권 정보 저장</button>
+    </div>
+  </div>
+
+  <!-- 시즌패스 핸드폰 전체화면(100vw x 100dvh) 앞면/뒷면 뷰어 모달 (v7.0 신설) -->
+  <div id="seasonPassViewerModal" class="fixed inset-0 z-[80] hidden bg-black flex flex-col justify-between" style="height: 100dvh;">
+    <!-- 상단 플로팅 바 -->
+    <div class="flex items-center justify-between px-4 py-3 bg-slate-950/90 border-b border-slate-800 shrink-0">
+      <div class="min-w-0 pr-2">
+        <span id="passPopupMemberBadge" class="text-[10px] font-black px-2 py-0.5 rounded bg-sky-500 text-slate-950">26/27 SEASON PASS</span>
+        <h3 id="passPopupTitle" class="text-sm font-black text-white mt-0.5 truncate">아빠 시즌패스</h3>
+      </div>
+      <div class="flex items-center space-x-1.5 shrink-0">
+        <button type="button" id="passBrightBtn" onclick="togglePassBrightBoost()" class="px-2.5 py-2 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[11px] font-black active:scale-95">☀️ 밝기강조</button>
+        <button type="button" onclick="closeSeasonPassPopup()" class="px-3.5 py-2 rounded-xl bg-slate-800 text-white text-xs font-black active:scale-95">닫기 ✕</button>
+      </div>
+    </div>
+
+    <!-- 중앙 전체화면 이미지 뷰어 영역 -->
+    <div id="popupPassPhotoWrap" class="flex-1 w-full flex items-center justify-center p-2 overflow-auto bg-black relative">
+      <img id="popupPassCardImg" src="" onclick="togglePassZoomMode()" class="hidden max-w-full max-h-full object-contain transition-transform duration-200 cursor-zoom-in" />
+      <div id="popupPassEmptyMsg" class="text-center space-y-3 p-6">
+        <p id="popupPassEmptyText" class="text-sm font-bold text-slate-300">등록된 시즌패스 앞면 사진이 없습니다.</p>
+        <button type="button" onclick="triggerPassUploadFromFullscreen()" class="px-4 py-2.5 rounded-xl bg-sky-500 text-slate-950 font-black text-xs active:scale-95">📷 지금 바로 사진 등록하기</button>
+      </div>
+    </div>
+
+    <!-- 하단 앞면/뒷면 전환 및 가족 빠른 전환 컨트롤 바 -->
+    <div class="px-4 py-3 bg-slate-950/95 border-t border-slate-800 space-y-2 shrink-0 safe-pb">
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" id="passSideBtn-front" onclick="switchPassViewerSide('front')" class="py-2.5 rounded-xl font-black text-xs bg-sky-500 text-slate-950">🪪 앞면 보기</button>
+        <button type="button" id="passSideBtn-back" onclick="switchPassViewerSide('back')" class="py-2.5 rounded-xl font-black text-xs bg-slate-800 text-slate-300">📲 뒷면 보기</button>
+      </div>
+      <div class="flex items-center justify-between text-[11px]">
+        <span id="popupVeinStatusBadge" class="font-bold text-emerald-400"></span>
+        <button type="button" onclick="triggerPassUploadFromFullscreen()" class="text-sky-400 font-bold underline">현재 면 사진 변경</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 설정 모달 -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="glass-card rounded-2xl max-w-xl w-full p-5 space-y-3.5 shadow-2xl my-auto max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-700/40 pb-2.5">
+        <h3 class="text-base font-black text-t-main flex items-center space-x-2"><i data-lucide="settings" class="w-5 h-5 text-t-accent"></i><span>시즌 환경설정 & 보안 관리</span></h3>
+        <button onclick="closeSettingsModal()" class="w-8 h-8 rounded-lg sub-box flex items-center justify-center text-t-muted"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="p-3 rounded-xl bg-sky-500/10 border border-sky-500/30 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <label class="text-[11px] font-black text-sky-400 flex items-center space-x-1"><i data-lucide="shield-alert" class="w-3.5 h-3.5"></i><span>가족 비밀번호 보안 & 기기 잠금</span></label>
+          <button type="button" onclick="logoutCurrentDevice()" class="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-black active:scale-95">이 기기 로그아웃</button>
+        </div>
+        <div class="space-y-1.5">
+          <input id="changePwCurrentInput" type="password" placeholder="현재 비밀번호" class="w-full input-box rounded-xl px-3 py-2 text-xs" />
+          <div class="flex space-x-1.5">
+            <input id="changePwNewInput" type="password" minlength="6" placeholder="새 비밀번호 (6자 이상)" class="flex-1 input-box rounded-xl px-3 py-2 text-xs" />
+            <button type="button" onclick="submitChangePassword()" class="touch-btn px-3 rounded-xl bg-sky-500 text-slate-950 font-black text-xs shrink-0 active:scale-95">변경</button>
+          </div>
+          <p class="text-[10px] text-t-muted">※ 비밀번호 변경 시 로그인된 다른 모든 기기의 세션이 자동 해제됩니다.</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div class="p-3 rounded-xl sub-box space-y-2">
+          <label class="text-[11px] font-black text-t-accent block">1) 고시인성 UI 테마 (10종)</label>
+          <div class="grid grid-cols-5 gap-1">
+            <button onclick="applyUiTheme('navy')" data-th="navy" class="th-btn py-2 px-0.5 rounded-lg border text-center text-[9px] font-black bg-[#0f172a] text-sky-300 border-sky-400">네이비</button>
+            <button onclick="applyUiTheme('white')" data-th="white" class="th-btn py-2 px-0.5 rounded-lg border text-center text-[9px] font-black bg-white text-slate-900 border-slate-300">화이트</button>
+            <button onclick="applyUiTheme('pine')" data-th="pine" class="th-btn py-2 px-0.5 rounded-lg border text-center text-[9px] font-black bg-[#0c221c] text-emerald-300 border-emerald-500/40">파인</button>
+            <button onclick="applyUiTheme('sunset')" data-th="sunset" class="th-btn py-2 px-0.5 rounded-lg border text-center text-[9px] font-black bg-[#22150f] text-amber-300 border-amber-500/40">선셋</button>
+            <button onclick="applyUiTheme('nordic')" data-th="nordic" class="th-btn py-2 px-0.5 rounded-lg border text-center text-[9px] font-black bg-[#1a1d27] text-indigo-300 border-indigo-500/40">노르딕</button>
+          </div>
+          <div class="grid grid-cols-5 gap-1">
+            <button onclick="applyUiTheme('mintcoral')" data-th="mintcoral" class="th-btn py-2 px-0.5 rounded-lg border text-center text-[9px] font-black bg-[#0b2528] text-rose-300 border-teal-400">민트</button>
+            <button onclick="applyUiTheme('royalgold')" data-th="royalgold" class="th-btn py-2 px-0.5 rounded-lg border text-center text-[9px] font-black bg-[#0d1b3e] text-yellow-300 border-blue-400">로열</button>
+            <button onclick="applyUiTheme('lavendermint')" data-th="lavendermint" class="th-btn py-2 px-0.5 rounded-lg border text-center text-[9px] font-black bg-[#ede9fe] text-teal-700 border-purple-400">라벤더</button>
+            <button onclick="applyUiTheme('sunsetpurple')" data-th="sunsetpurple" class="th-btn py-2 px-0.5 rounded-lg border text-center text-[9px] font-black bg-[#1e102e] text-orange-300 border-purple-400">퍼플</button>
+            <button onclick="applyUiTheme('forestcream')" data-th="forestcream" class="th-btn py-2 px-0.5 rounded-lg border text-center text-[9px] font-black bg-[#fef9c3] text-green-900 border-orange-400">크림</button>
+          </div>
+        </div>
+        <div class="p-3 rounded-xl sub-box space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-[11px] font-black text-emerald-400">🖼️ 바탕화면 사진 배경</label>
+            <button type="button" onclick="clearCustomWallpaper()" class="text-[10px] font-bold text-rose-400 underline">기본복원</button>
+          </div>
+          <button type="button" onclick="document.getElementById('customWallpaperInput').click()" class="w-full py-2 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 font-black text-[11px] active:scale-95">📷 내 사진 선택 (전체 배경)</button>
+          <input id="customWallpaperInput" type="file" accept="image/*" class="hidden" onchange="handleCustomWallpaperUpload(event)" />
+          <div>
+            <div class="flex justify-between text-[10px] font-bold text-t-sub"><span>배경 흐릿함(Blur)</span><span id="wpBlurValLabel">6px</span></div>
+            <input id="wpBlurSlider" type="range" min="0" max="20" value="6" oninput="updateWallpaperSliderStyle()" class="w-full accent-emerald-400" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[10px] font-bold text-t-sub"><span>배경 어둡기(가독성)</span><span id="wpDimValLabel">55%</span></div>
+            <input id="wpDimSlider" type="range" min="15" max="85" value="55" oninput="updateWallpaperSliderStyle()" class="w-full accent-sky-400" />
+          </div>
+        </div>
+      </div>
+
+      <div class="p-3 rounded-xl sub-box space-y-2">
+        <label class="text-[11px] font-black text-emerald-400 block">2) 앱 제목 · 개장/폐장일 & 주력 리조트</label>
+        <div class="flex space-x-1.5">
+          <input id="settingsTitleInput" type="text" class="flex-1 input-box rounded-xl px-3 py-2 text-xs font-bold" />
+          <button onclick="saveSeasonTitleFromModal()" class="touch-btn px-3 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs">제목적용</button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="text-[10px] text-t-muted block mb-0.5">🟢 시즌 개장일</label><input id="settingsOpenDateInput" type="date" onchange="saveSeasonDatesFromModal()" class="w-full input-box rounded-xl px-2.5 py-1.5 text-xs font-bold" /></div>
+          <div><label class="text-[10px] text-t-muted block mb-0.5">🏁 시즌 폐장일</label><input id="settingsCloseDateInput" type="date" onchange="saveSeasonDatesFromModal()" class="w-full input-box rounded-xl px-2.5 py-1.5 text-xs font-bold" /></div>
+        </div>
+        <select id="resortPresetSelect" onchange="applyResortPreset(this.value)" class="w-full input-box rounded-xl px-3 py-2 text-xs font-bold">
+          <option value="vivaldi">홍천 비발디파크 (수원 왕복 220km)</option>
+          <option value="gonjiam">광주 곤지암리조트 (수원 왕복 76km)</option>
+          <option value="jisan">이천 지산포레스트 (수원 왕복 64km)</option>
+          <option value="wellihilli">횡성 웰리힐리파크 (수원 왕복 250km)</option>
+          <option value="yongpyong">평창 용평리조트 (수원 왕복 370km)</option>
+          <option value="high1">정선 하이원리조트 (수원 왕복 430km)</option>
+        </select>
+      </div>
+
+      <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 space-y-2">
+        <label class="text-[11px] font-black text-amber-400 block">3) 지난 시즌 열람 · 되돌리기 & 새 시즌 시작</label>
+        <div id="archivedSeasonListBox" class="space-y-1.5"></div>
+        <button onclick="startNextSeasonWizard()" class="touch-btn w-full py-2.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs active:scale-95">✨ 올해 마감하고 새 시즌 시작하기</button>
+      </div>
+
+      <div class="p-3 rounded-xl sub-box space-y-2">
+        <label class="text-[11px] font-black text-t-main block">4) 실수 복구(자동 스냅샷) & 백업 파일</label>
+        <button onclick="restoreFromAutoSnapshot()" class="touch-btn w-full py-2 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-400 font-black text-xs flex items-center justify-center space-x-1 active:scale-95">
+          <i data-lucide="history" class="w-3.5 h-3.5"></i><span id="undoSnapshotBtnLabel">직전 작업 상태로 되돌리기 (스냅샷 0개)</span>
+        </button>
+        <div class="grid grid-cols-2 gap-2 pt-1">
+          <button onclick="downloadFullBackupFile()" class="touch-btn py-2 rounded-xl bg-t-accent font-black text-xs flex items-center justify-center space-x-1 active:scale-95"><i data-lucide="download" class="w-3.5 h-3.5"></i><span>백업 파일 저장</span></button>
+          <button onclick="document.getElementById('restoreBackupFileInput').click()" class="touch-btn py-2 rounded-xl input-box font-black text-xs flex items-center justify-center space-x-1 active:scale-95"><i data-lucide="upload" class="w-3.5 h-3.5"></i><span>백업 파일 복원</span></button>
+          <input id="restoreBackupFileInput" type="file" accept=".json" class="hidden" onchange="handleRestoreBackupFile(event)" />
+        </div>
+      </div>
+
+      <div class="p-3 rounded-xl sub-box space-y-2">
+        <label class="text-[11px] font-black text-emerald-400 block">5) 구글 시트 클라우드 실시간 동기화</label>
+        <input id="gasUrlInput" type="url" class="w-full input-box rounded-xl px-3 py-2 text-[11px]" />
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="pullFromGasCloud(true)" class="touch-btn py-2 rounded-xl bg-sky-500 text-slate-950 font-black text-xs active:scale-95">☁️ 시트에서 불러오기</button>
+          <button onclick="saveGasUrlAndSync()" class="touch-btn py-2 rounded-xl bg-emerald-500 text-slate-950 font-black text-xs active:scale-95">📤 시트로 내보내기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 새 시즌패스 혜택 추가 모달 -->
+  <div id="addBenefitModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl max-w-sm w-full p-5 space-y-3 shadow-2xl">
+      <div class="flex items-center justify-between"><h3 class="text-sm font-black text-t-main">+ 시즌패스 혜택 스탬프 추가</h3><button onclick="closeAddBenefitModal()" class="text-t-muted">✕</button></div>
+      <div class="space-y-2 text-xs">
+        <input id="newBenTag" type="text" placeholder="소제목 (예: 아빠 본인 · 카페테리아)" class="w-full input-box rounded-xl px-3 py-2" />
+        <input id="newBenTitle" type="text" placeholder="혜택 이름 (예: 무료 아메리카노 10잔)" class="w-full input-box rounded-xl px-3 py-2" />
+        <input id="newBenHours" type="text" placeholder="이용시간 (예: 09:00~22:00)" class="w-full input-box rounded-xl px-3 py-2" />
+        <div class="grid grid-cols-3 gap-2">
+          <input id="newBenTotal" type="number" min="1" max="30" value="5" class="input-box rounded-xl px-3 py-2" />
+          <input id="newBenUnit" type="text" value="매" class="input-box rounded-xl px-3 py-2" />
+          <select id="newBenIcon" class="input-box rounded-xl px-2 py-2">
+            <option value="coffee">☕ 음료</option><option value="snowflake">❄️ 눈/썰매</option><option value="ticket">🎟️ 쿠폰</option><option value="gift">🎁 기타</option>
+          </select>
+        </div>
+      </div>
+      <button onclick="confirmAddBenefitCard()" class="touch-btn w-full rounded-xl bg-amber-400 text-slate-950 font-black text-xs">스탬프 카드 생성</button>
+    </div>
+  </div>
+
+  <div id="photoLightboxModal" onclick="this.classList.add('hidden')" class="fixed inset-0 z-[90] hidden bg-black/95 flex items-center justify-center p-4">
+    <img id="lightboxImg" src="" class="max-h-[88vh] max-w-full rounded-xl shadow-2xl" />
+  </div>
+
+  <div id="toastBox" class="fixed top-20 inset-x-4 z-[95] hidden max-w-md mx-auto">
+    <div class="bg-slate-800 border border-sky-500/40 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-bold text-center"><span id="toastMsg">저장되었습니다.</span></div>
+  </div>
+
+  <script src="../app.js"></script>
+<script>/* 화면 넘침 점검용 사본 (점검 끝나면 지움): 서버 없이 기본 데이터로 열기 */
+postToGasApi=async function(){throw new Error('test')};
+initAuthGate=async function(){unlockAndBootApp(false)};
+window.__overflow=function(){var W=document.documentElement.clientWidth,out=[];document.querySelectorAll('body *').forEach(function(el){var r=el.getBoundingClientRect();if(r.width&&r.right>W+1){var p=el.parentElement,clip=false;while(p&&p!==document.body){var cs=getComputedStyle(p);if(cs.overflowX!=='visible'){var pr=p.getBoundingClientRect();if(pr.right<=W+1){clip=true;break}}p=p.parentElement}if(!clip)out.push((el.id||'')+'.'+String(el.className).slice(0,60)+' r='+Math.round(r.right))}});return {W:W,sw:document.documentElement.scrollWidth,n:out.length,top:out.slice(0,15)}};
+</script>
+  <!-- 앱서랍으로 돌아가는 버튼 (모양은 app-drawer/drawer-button.js 한 곳에서 관리) -->
+  <script src="https://knsupolo.github.io/app-drawer/drawer-button.js" defer></script>
+</body>
+</html>
