@@ -52,16 +52,19 @@ body[data-skin]:not([data-skin="classic"]) main .glass-card { border-radius:var(
 body[data-skin]:not([data-skin="classic"]) main button.px-2, body[data-skin]:not([data-skin="classic"]) main button.px-2\.5 { min-height:38px; }
 body[data-skin="sticker"] main .glass-card { border-color:#2B3A55 !important; }
 body[data-skin="sticker"] main h2 { font-family:var(--sk-head); font-weight:400; }
+/* 달력 칸은 좁아서 조금만 키움 */
+body[data-skin]:not([data-skin="classic"]) #calendarGrid .text-\[8px\] { font-size:10px !important; }
+body[data-skin]:not([data-skin="classic"]) #calendarGrid .text-\[9px\], body[data-skin]:not([data-skin="classic"]) #calendarGrid .text-\[10px\] { font-size:11px !important; }
 /* 밝은 스타일에서 연한 색 글씨가 안 보이지 않게 진하게 */
-body[data-skin="snow"] .text-sky-400, body[data-skin="sticker"] .text-sky-400, body[data-skin="snow"] .text-sky-300, body[data-skin="sticker"] .text-sky-300 { color:#0369A1 !important; }
-body[data-skin="snow"] .text-emerald-400, body[data-skin="sticker"] .text-emerald-400, body[data-skin="snow"] .text-emerald-300, body[data-skin="sticker"] .text-emerald-300 { color:#047857 !important; }
-body[data-skin="snow"] .text-amber-400, body[data-skin="sticker"] .text-amber-400, body[data-skin="snow"] .text-amber-300, body[data-skin="sticker"] .text-amber-300 { color:#B45309 !important; }
-body[data-skin="snow"] .text-rose-400, body[data-skin="sticker"] .text-rose-400, body[data-skin="snow"] .text-rose-300, body[data-skin="sticker"] .text-rose-300 { color:#BE123C !important; }
-body[data-skin="snow"] .text-indigo-400, body[data-skin="sticker"] .text-indigo-400, body[data-skin="snow"] .text-indigo-300, body[data-skin="sticker"] .text-indigo-300 { color:#4338CA !important; }
-body[data-skin="snow"] .text-cyan-400, body[data-skin="sticker"] .text-cyan-400, body[data-skin="snow"] .text-cyan-300, body[data-skin="sticker"] .text-cyan-300 { color:#0E7490 !important; }
-body[data-skin="snow"] .text-pink-400, body[data-skin="sticker"] .text-pink-400 { color:#BE185D !important; }
-body[data-skin="snow"] .text-purple-400, body[data-skin="sticker"] .text-purple-400 { color:#7E22CE !important; }
-body[data-skin="snow"] .text-slate-400, body[data-skin="sticker"] .text-slate-400 { color:#475569 !important; }
+body[data-skin="snow"] .text-sky-400:not(.th-btn), body[data-skin="sticker"] .text-sky-400:not(.th-btn), body[data-skin="snow"] .text-sky-300:not(.th-btn), body[data-skin="sticker"] .text-sky-300:not(.th-btn) { color:#0369A1 !important; }
+body[data-skin="snow"] .text-emerald-400:not(.th-btn), body[data-skin="sticker"] .text-emerald-400:not(.th-btn), body[data-skin="snow"] .text-emerald-300:not(.th-btn), body[data-skin="sticker"] .text-emerald-300:not(.th-btn) { color:#047857 !important; }
+body[data-skin="snow"] .text-amber-400:not(.th-btn), body[data-skin="sticker"] .text-amber-400:not(.th-btn), body[data-skin="snow"] .text-amber-300:not(.th-btn), body[data-skin="sticker"] .text-amber-300:not(.th-btn) { color:#B45309 !important; }
+body[data-skin="snow"] .text-rose-400:not(.th-btn), body[data-skin="sticker"] .text-rose-400:not(.th-btn), body[data-skin="snow"] .text-rose-300:not(.th-btn), body[data-skin="sticker"] .text-rose-300:not(.th-btn) { color:#BE123C !important; }
+body[data-skin="snow"] .text-indigo-400:not(.th-btn), body[data-skin="sticker"] .text-indigo-400:not(.th-btn), body[data-skin="snow"] .text-indigo-300:not(.th-btn), body[data-skin="sticker"] .text-indigo-300:not(.th-btn) { color:#4338CA !important; }
+body[data-skin="snow"] .text-cyan-400:not(.th-btn), body[data-skin="sticker"] .text-cyan-400:not(.th-btn), body[data-skin="snow"] .text-cyan-300:not(.th-btn), body[data-skin="sticker"] .text-cyan-300:not(.th-btn) { color:#0E7490 !important; }
+body[data-skin="snow"] .text-pink-400:not(.th-btn), body[data-skin="sticker"] .text-pink-400:not(.th-btn) { color:#BE185D !important; }
+body[data-skin="snow"] .text-purple-400:not(.th-btn), body[data-skin="sticker"] .text-purple-400:not(.th-btn) { color:#7E22CE !important; }
+body[data-skin="snow"] .text-slate-400:not(.th-btn), body[data-skin="sticker"] .text-slate-400:not(.th-btn) { color:#475569 !important; }
 
 /* ---------- 4. 새 화면 공통 부품 ---------- */
 .sk { font-family:var(--sk-font); color:var(--sk-text); }

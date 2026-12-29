@@ -76,10 +76,13 @@
     return { since: Math.round((t - open) / 86400000) + 1, toClose: Math.round((close - t) / 86400000), today: t };
   }
   function members() { return getAllMembersList(); }
+  var ACT_NAME = { ski: '스키', oceanworld: '오션월드', snowyland: '스노위랜드', cablecar: '케이블카' };
+  function actName(a) { return ACT_NAME[a.id] || a.shortLabel; }
   function memberColor(m) { var i = members().indexOf(m); return PEOPLE_COLORS[(i < 0 ? 0 : i) % PEOPLE_COLORS.length]; }
   function face(m, sz) {
     var prof = (state.profiles && state.profiles[m]) || {};
-    var inner = prof.avatarPhoto ? '<img src="' + prof.avatarPhoto + '" alt="">' : esc(m === '아빠' ? '빠' : m.slice(-1));
+    var ch = m === '아빠' ? '빠' : (/째$/.test(m) ? m.charAt(0) : m.slice(-1));   // 첫째→첫, 하민→민
+    var inner = prof.avatarPhoto ? '<img src="' + prof.avatarPhoto + '" alt="">' : esc(ch);
     return '<span class="sk-face" style="background:' + memberColor(m) + (sz ? ';width:' + sz + 'px;height:' + sz + 'px;border-radius:' + (sz / 2) + 'px;font-size:' + Math.round(sz * .36) + 'px' : '') + '">' + inner + '</span>';
   }
   function slopeBase(s) { return String(s || '').replace(/\(.*\)/, '').trim(); }
@@ -96,6 +99,11 @@
     var months = {};
     getCompletedVisitDatesForMember(d, 'ALL').forEach(function (dt) { var m = dt.slice(0, 7); months[m] = (months[m] || 0) + 1; });
     return { visits: visits, hours: all.totalHours, actHours: all.actHours, actDates: all.actDates, runs: runs, slopeTally: slopeTally, months: months };
+  }
+  function seasonMonths() {
+    var d = getActiveData(), a = (d.openingDate || '2026-11-27').slice(0, 7), b = (d.closingDate || '2027-03-01').slice(0, 7), out = [], y = +a.slice(0, 4), m = +a.slice(5, 7);
+    for (var i = 0; i < 8; i++) { var k = y + '-' + String(m).padStart(2, '0'); out.push(k); if (k >= b) break; m++; if (m > 12) { m = 1; y++; } }
+    return out;
   }
   function badgeTotal(member) {
     var d = getActiveData(), visits = getCompletedVisitDatesForMember(d, member).size, st = calcMemberActivityStats(d, member);
@@ -118,7 +126,7 @@
     var list = Object.entries(d.schedules || {}).filter(function (e) { return e[0] >= todayIsoGlobal && e[1] && e[1].status !== 'done'; }).sort(function (a, b) { return a[0].localeCompare(b[0]); });
     if (!list.length) return null;
     var dt = new Date(list[0][0] + 'T00:00:00'), names = ['일', '월', '화', '수', '목', '금', '토'];
-    var acts = (list[0][1].activities && list[0][1].activities.length ? list[0][1].activities : ['ski']).map(function (a) { return getActivityMeta(a).shortLabel; }).join('+');
+    var acts = (list[0][1].activities && list[0][1].activities.length ? list[0][1].activities : ['ski']).map(function (a) { return ACT_NAME[a] || getActivityMeta(a).shortLabel; }).join('+');
     var dd = Math.round((dt - dayInfo().today) / 86400000);
     return { label: (dt.getMonth() + 1) + '/' + dt.getDate() + ' (' + names[dt.getDay()] + ')', acts: acts, dd: dd === 0 ? '오늘' : 'D-' + dd };
   }
@@ -226,7 +234,7 @@
     var maxH = Math.max(1, Math.max.apply(null, ACTIVITY_TYPES.map(function (a) { return s.actHours[a.id] || 0; })));
     var bars = ACTIVITY_TYPES.map(function (a) {
       var h = s.actHours[a.id] || 0;
-      return '<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;font-size:17px;font-weight:800"><span style="display:flex;align-items:center;gap:8px"><span class="sk-acc">' + I(a.id, 22) + '</span>' + esc(a.shortLabel) + ' <span class="sk-sub" style="font-size:14px;font-weight:600">' + ((s.actDates[a.id] && s.actDates[a.id].size) || 0) + '회</span></span><span>' + h + '시간</span></div><div class="sk-bar"><span style="width:' + Math.round(h / maxH * 100) + '%"></span></div></div>';
+      return '<div style="display:flex;flex-direction:column;gap:6px"><div style="display:flex;justify-content:space-between;font-size:17px;font-weight:800"><span style="display:flex;align-items:center;gap:8px"><span class="sk-acc">' + I(a.id, 22) + '</span>' + esc(actName(a)) + ' <span class="sk-sub" style="font-size:14px;font-weight:600">' + ((s.actDates[a.id] && s.actDates[a.id].size) || 0) + '회</span></span><span>' + h + '시간</span></div><div class="sk-bar"><span style="width:' + Math.round(h / maxH * 100) + '%"></span></div></div>';
     }).join('');
     var top = Object.keys(s.slopeTally).sort(function (a, b) { return s.slopeTally[b] - s.slopeTally[a]; }).slice(0, 3);
     var topHtml = top.length ? top.map(function (k, i) { return '<div class="sk-row" style="min-height:52px;padding:6px 0;' + (i ? 'border-top:1px solid var(--sk-line)' : '') + '"><span class="sk-acc" style="width:28px;font-size:22px;font-weight:900">' + (i + 1) + '</span><span style="flex:1;font-size:18px;font-weight:800">' + esc(k) + '</span><span style="font-size:20px;font-weight:900">' + s.slopeTally[k] + '번</span></div>'; }).join('') : '<p class="sk-sub" style="font-size:16px">기록을 쓰면 많이 탄 슬로프가 여기 나와요.</p>';
@@ -237,8 +245,8 @@
         var b = badgeTotal(m), pct = Math.round(b.visits / maxV * 100);
         return '<button type="button" onclick="selectBadgeMember(\'' + esc(m) + '\')" style="border:0;background:transparent;color:inherit;display:flex;flex-direction:column;align-items:center;gap:6px;padding:0"><span class="sk-ring" style="background:conic-gradient(' + memberColor(m) + ' ' + pct + '%,var(--sk-soft) 0)"><span>' + b.visits + '회</span></span><span style="font-size:15px;font-weight:800">' + esc(m) + '</span><span class="sk-sub" style="font-size:13px;font-weight:700">뱃지 ' + b.badges + '</span></button>';
       }).join('') + '</div></div>';
-      var keys = Object.keys(s.months).sort(), maxM = Math.max(1, Math.max.apply(null, keys.map(function (k) { return s.months[k]; }).concat([1])));
-      if (keys.length) html += '<div class="sk-card" style="padding:16px 18px"><p class="sk-label" style="margin-bottom:10px">달별 출격</p><div style="display:flex;align-items:flex-end;gap:10px;height:150px">' + keys.map(function (k) { return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px"><span style="font-size:15px;font-weight:800">' + s.months[k] + '</span><div style="width:30px;height:' + Math.max(6, Math.round(s.months[k] / maxM * 96)) + 'px;border-radius:8px;background:var(--sk-accent)"></div><span class="sk-sub" style="font-size:14px;font-weight:700">' + Number(k.slice(5)) + '월</span></div>'; }).join('') + '</div></div>';
+      var keys = seasonMonths(), maxM = Math.max(1, Math.max.apply(null, keys.map(function (k) { return s.months[k] || 0; }).concat([1])));
+      if (keys.length) html += '<div class="sk-card" style="padding:16px 18px"><p class="sk-label" style="margin-bottom:10px">달별 출격</p><div style="display:flex;align-items:flex-end;gap:10px;height:150px">' + keys.map(function (k) { return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px"><span style="font-size:15px;font-weight:800">' + (s.months[k] || '') + '</span><div style="width:30px;height:' + Math.max(6, Math.round((s.months[k] || 0) / maxM * 96)) + 'px;border-radius:8px;background:' + (s.months[k] ? 'var(--sk-accent)' : 'var(--sk-soft)') + '"></div><span class="sk-sub" style="font-size:14px;font-weight:700">' + Number(k.slice(5)) + '월</span></div>'; }).join('') + '</div></div>';
       html += '<div class="sk-card" style="padding:16px 18px;display:flex;flex-direction:column;gap:12px"><p class="sk-label">활동별 시간</p>' + bars + '</div>';
       html += '<div class="sk-card" style="padding:12px 18px"><p class="sk-label" style="margin:4px 0 6px">많이 탄 슬로프</p>' + topHtml + '</div>';
     } else if (sk === 'snow') {
@@ -309,15 +317,15 @@
     if (rec.editId) html += '<div class="sk-banner">' + esc(rec.date) + ' 기록을 이어서 고치는 중이에요. 저장해도 다른 날 기록은 그대로예요.</div>';
     html += '<label style="display:block"><span class="sk-sub" style="display:block;font-size:15px;font-weight:700;margin:4px 0 6px">다녀온 날짜</span><input type="date" class="sk-input" value="' + esc(rec.date) + '" onchange="skinRecDate(this.value)"></label>';
     html += lbl(sk === 'sticker' ? '1. 뭐 하고 놀았어?' : '무엇을 했나요?', '여러 개 골라도 돼요');
-    html += '<div class="sk-grid2">' + ACTIVITY_TYPES.map(function (a) { var on = rec.acts.indexOf(a.id) >= 0; return '<button type="button" onclick="skinRecAct(\'' + a.id + '\')" aria-pressed="' + on + '" class="sk-acttile' + (on ? ' on' : '') + '">' + I(a.id, 32) + '<span>' + esc(a.shortLabel) + '</span></button>'; }).join('') + '</div>';
+    html += '<div class="sk-grid2">' + ACTIVITY_TYPES.map(function (a) { var on = rec.acts.indexOf(a.id) >= 0; return '<button type="button" onclick="skinRecAct(\'' + a.id + '\')" aria-pressed="' + on + '" class="sk-acttile' + (on ? ' on' : '') + '">' + I(a.id, 32) + '<span>' + esc(actName(a)) + '</span></button>'; }).join('') + '</div>';
     html += lbl(sk === 'sticker' ? '2. 누구랑?' : '누구랑 갔나요?', '아빠는 늘 포함');
-    html += '<div style="display:flex;justify-content:space-around;gap:6px;flex-wrap:wrap"><div class="sk-person on" aria-label="아빠 (늘 포함)">' + face('아빠') + '<span class="sk-check" style="display:flex">' + I('check', 14, 3) + '</span><span>아빠</span></div>' +
+    html += '<div style="display:flex;justify-content:space-around;gap:6px;flex-wrap:wrap"><div class="sk-person on" aria-label="아빠 (늘 포함)"><span style="position:relative">' + face('아빠') + '<span class="sk-check">' + I('check', 14, 3) + '</span></span><span>아빠</span></div>' +
       kidsMeta.map(function (k) { var on = rec.kids.indexOf(k.id) >= 0; return '<button type="button" onclick="skinRecKid(\'' + esc(k.id) + '\')" aria-pressed="' + on + '" class="sk-person' + (on ? ' on' : '') + '"><span style="position:relative">' + face(k.id) + '<span class="sk-check">' + I('check', 14, 3) + '</span></span><span>' + esc(k.id) + '</span></button>'; }).join('') + '</div>';
     if (rec.acts.indexOf('ski') >= 0) {
       html += lbl(sk === 'sticker' ? '3. 몇 번 탔어?' : '탄 슬로프', sk === 'night' ? '누를 때마다 +1' : '한 번 탈 때마다 +');
       if (sk === 'night') {
         html += '<div class="sk-grid2">' + slopes.map(function (s) { var c = rec.runs[s] || 0, nm = slopeBase(s), lv = (s.match(/\((.*)\)/) || ['', ''])[1];
-          return '<div class="sk-slopetile' + (c ? ' has' : '') + '" style="padding:0"><button type="button" onclick="skinRecRun(\'' + esc(s) + '\',1)" aria-label="' + esc(nm) + ' 한 번 더" style="width:100%;min-height:78px;border:0;background:transparent;color:inherit;text-align:left;padding:10px 14px;border-radius:18px"><span style="display:block;font-size:19px;font-weight:900">' + esc(nm) + '</span><span style="display:block;font-size:14px;font-weight:700;opacity:.8">' + esc(lv) + (c ? ' · ' + c + '번' : ' · +1') + '</span></button>' +
+          return '<div class="sk-slopetile' + (c ? ' has' : '') + '" style="padding:0"><button type="button" onclick="skinRecRun(\'' + esc(s) + '\',1)" aria-label="' + esc(nm) + ' 한 번 더" style="width:100%;min-height:78px;border:0;background:transparent;color:inherit;text-align:left;padding:10px 14px;border-radius:18px"><span style="display:block;font-size:19px;font-weight:900">' + esc(nm) + '</span><span style="display:block;font-size:14px;font-weight:700;opacity:.85">' + esc(lv) + (c ? ' · <b style="font-size:22px;font-weight:900">' + c + '</b>번' : ' · 누르면 +1') + '</span></button>' +
             (c ? '<button type="button" class="sk-minus" onclick="skinRecRun(\'' + esc(s) + '\',-1)" aria-label="' + esc(nm) + ' 한 번 빼기">' + I('minus', 22, 2.6) + '</button>' : '') + '</div>'; }).join('') + '</div>';
       } else {
         html += '<div class="sk-stack" style="gap:8px">' + slopes.map(function (s) { var c = rec.runs[s] || 0, nm = slopeBase(s), lv = (s.match(/\((.*)\)/) || ['', ''])[1];
@@ -397,7 +405,7 @@
     if (!$('skinHeader')) { var h = document.createElement('div'); h.id = 'skinHeader'; h.className = 'sk sk-only'; wrap.insertBefore(h, wrap.firstChild); }
     if (!$('skinHome')) { var th = $('tab-home'); if (th) { var s = document.createElement('div'); s.id = 'skinHome'; s.className = 'sk-only'; th.insertBefore(s, th.firstChild); } }
     if (!$('skinStats')) { var tg = $('tab-growth'); if (tg) { var st = document.createElement('div'); st.id = 'skinStats'; st.className = 'sk-only md:col-span-2'; tg.insertBefore(st, tg.firstChild); } }
-    if (!$('skinNav')) { var n = document.createElement('div'); n.id = 'skinNav'; n.className = 'sk sk-only'; wrap.appendChild(n); }
+    if (!$('skinNav')) { var n = document.createElement('div'); n.id = 'skinNav'; n.className = 'sk sk-only sk-bottom-nav'; wrap.appendChild(n); }
     if (!$('skinRecordSheet')) { var r = document.createElement('div'); r.id = 'skinRecordSheet'; r.className = 'sk-only hidden'; r.setAttribute('role', 'dialog'); r.setAttribute('aria-label', '출격 기록 쓰기'); document.body.appendChild(r); }
     return true;
   }
