@@ -1924,13 +1924,49 @@ async function manualForceSyncNow() {
   if (isDirty()) { const ok = await pushToGasCloud(true); if (ok) await pullFromGasCloud(false); return; }
   showToast('☁️ 구글 시트에서 최신 기기 데이터를 동기화 중...'); await pullFromGasCloud(true);
 }
+// v7.2.2 (2026-12-30) 빈 기록 덮어쓰기 막기
+//   사고: 기기 저장소가 비어 있던 기기(처음 상태)에서 무언가 눌러 '저장 안 됨'이 되자, 서버 기록을 안 받고
+//   빈 기록을 서버에 올려 덮어씀. → ① 기록이 하나도 없는 상태는 서버에 절대 안 올림
+//   ② 이 기기가 서버 기록을 한 번도 받은 적 없으면, 올리기 전에 서버 기록부터 받아서 합침
+const SERVER_SEEN_KEY = 'VIVALDI_2627_SERVER_SEEN_V72';
+function stateLooksEmpty(st) {
+  return !st || (!(st.diaries || []).length && !Object.keys(st.schedules || {}).length && !(st.expenses || []).length);
+}
+function mergeLocalExtrasInto(remoteSt, localSt) {   // 서버 기록을 기준으로, 이 기기에만 있는 것만 더함
+  let added = 0;
+  const rDates = new Set((remoteSt.diaries || []).map(d => d.date));
+  (localSt.diaries || []).forEach(d => { if (d && d.date && !rDates.has(d.date)) { remoteSt.diaries.push(d); added++; } });
+  remoteSt.diaries.sort((a, b) => b.date.localeCompare(a.date));
+  Object.entries(localSt.schedules || {}).forEach(([k, v]) => { if (!remoteSt.schedules[k]) { remoteSt.schedules[k] = v; added++; } });
+  const rExp = new Set((remoteSt.expenses || []).map(e => e.id));
+  (localSt.expenses || []).forEach(e => { if (e && !rExp.has(e.id)) { remoteSt.expenses.push(e); added++; } });
+  return added;
+}
+async function fetchServerAndMergeFirst() {   // 올리기 전 안전 확인. true = 그대로 올려도 됨
+  const res = await postToGasApi({ action: 'GET_STATE', token: getStoredSessionToken() });
+  if (handleUnauthorizedResponse(res)) return false;
+  if (!res || !res.ok) return false;
+  safeStorage.set(SERVER_SEEN_KEY, String(Date.now()));
+  if (!res.payload || stateLooksEmpty(res.payload)) return true;   // 서버가 비어 있으면 올려도 됨
+  const local = state, keepTab = state.currentTab || 'home', keepWp = state.customWallpaper;
+  const merged = mergeRemoteOrCachedState(res.payload);
+  const added = mergeLocalExtrasInto(merged, local);
+  if (!merged.customWallpaper && keepWp) merged.customWallpaper = keepWp; merged.currentTab = keepTab;
+  state = merged; state.lastUpdatedTs = Date.now(); safeStorage.set(STORAGE_KEY, JSON.stringify(state));
+  if (!added) safeStorage.remove(DIRTY_KEY);
+  initRenderAll(); showToast(added ? `☁️ 서버 기록을 받아서 이 기기 기록 ${added}개와 합쳤어요.` : '☁️ 서버에 있던 기록을 불러왔어요.');
+  return added > 0;
+}
 let pushing = null;
 function pushToGasCloud(showAlert = false, leaving = false) {
   if (!isAppUnlocked) return Promise.resolve(false);
   if (pushing) return pushing;   // 이미 올리는 중이면 그 결과를 같이 기다림
   pushing = (async () => {
-    const token = getStoredSessionToken(), ver = dirtyVer; refreshSaveBadge(true);
+    const token = getStoredSessionToken(); refreshSaveBadge(true);
     try {
+      if (stateLooksEmpty(state)) { if (showAlert) showToast('기록이 하나도 없는 상태는 서버에 올리지 않아요. (서버 기록 보호)'); return false; }
+      if (!safeStorage.get(SERVER_SEEN_KEY) && !(await fetchServerAndMergeFirst())) return false;
+      const ver = dirtyVer;
       const body = JSON.stringify({ action: 'SYNC_STATE', token: token, payload: state });
       const url = (state && state.gasUrl) ? state.gasUrl : DEFAULT_GAS_URL;
       // 화면을 닫는 중이면 작은 기록은 keepalive 로 (닫혀도 끝까지 가게)
@@ -1956,6 +1992,18 @@ async function pullFromGasCloud(forceOverwrite = false) {
     const res = await postToGasApi({ action: 'GET_STATE', token: token }); if (handleUnauthorizedResponse(res)) return;
     if (res && res.ok && res.payload) {
       const remote = res.payload, localTs = Number(state.lastUpdatedTs) || 0, remoteTs = Number(remote.lastUpdatedTs) || 0;
+      const remoteHas = !stateLooksEmpty(remote);
+      // 이 기기가 비어 있거나 서버 기록을 받은 적이 없으면: '저장 안 됨'이어도 서버 기록을 받고 이 기기 기록만 더함
+      if (remoteHas && !forceOverwrite && (stateLooksEmpty(state) || !safeStorage.get(SERVER_SEEN_KEY))) {
+        const local = state, keepTab = state.currentTab || 'home', keepWp = state.customWallpaper;
+        const merged = mergeRemoteOrCachedState(remote), added = mergeLocalExtrasInto(merged, local);
+        if (!merged.customWallpaper && keepWp) merged.customWallpaper = keepWp; merged.currentTab = keepTab;
+        state = merged; if (added) state.lastUpdatedTs = Date.now();
+        safeStorage.set(STORAGE_KEY, JSON.stringify(state)); safeStorage.set(SERVER_SEEN_KEY, String(Date.now()));
+        if (!added) safeStorage.remove(DIRTY_KEY);
+        initRenderAll(); refreshSaveBadge(); return;
+      }
+      safeStorage.set(SERVER_SEEN_KEY, String(Date.now()));
       // 이 기기에 아직 안 올린 기록이 있으면 덮어쓰지 않음 (💾 저장 뒤에 받음)
       if (isDirty() && !forceOverwrite) { refreshSaveBadge(); return; }
       if (forceOverwrite || localTs === 0 || remoteTs > localTs) {
