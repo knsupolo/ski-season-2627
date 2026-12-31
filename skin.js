@@ -78,7 +78,7 @@
   function members() { return getAllMembersList(); }
   var ACT_NAME = { ski: '스키', oceanworld: '오션월드', snowyland: '스노위랜드', cablecar: '케이블카' };
   function actName(a) { return ACT_NAME[a.id] || a.shortLabel; }
-  function memberColor(m) { var i = members().indexOf(m); return PEOPLE_COLORS[(i < 0 ? 0 : i) % PEOPLE_COLORS.length]; }
+  function memberColor(m) { if (m === '엄마') return '#10B981'; var i = members().indexOf(m); return PEOPLE_COLORS[(i < 0 ? 0 : i) % PEOPLE_COLORS.length]; }
   function face(m, sz) {
     var prof = (state.profiles && state.profiles[m]) || {};
     var ch = m === '아빠' ? '빠' : (/째$/.test(m) ? m.charAt(0) : m.slice(-1));   // 첫째→첫, 하민→민
@@ -126,6 +126,15 @@
     var list = Object.entries(d.schedules || {}).filter(function (e) { return e[0] >= todayIsoGlobal && e[1] && e[1].status !== 'done'; }).sort(function (a, b) { return a[0].localeCompare(b[0]); });
     if (!list.length) return null;
     var dt = new Date(list[0][0] + 'T00:00:00'), names = ['일', '월', '화', '수', '목', '금', '토'];
+    var info0 = list[0][1];
+    if (info0.tripId && typeof getTripDates === 'function') {
+      var td = getTripDates(d, info0.tripId).filter(function (x) { return x >= list[0][0]; });
+      if (td.length > 1) {
+        var actsAll = []; td.forEach(function (x) { ((d.schedules[x] || {}).activities || ['ski']).forEach(function (a) { if (actsAll.indexOf(a) < 0) actsAll.push(a); }); });
+        var dd0 = Math.round((dt - dayInfo().today) / 86400000);
+        return { label: shortDateLabel(td[0]).replace(' ', '') + ' ~ ' + shortDateLabel(td[td.length - 1]).replace(' ', ''), acts: getTripLenLabel(td.length) + ' · ' + actsAll.map(function (a) { return ACT_NAME[a] || getActivityMeta(a).shortLabel; }).join('+'), dd: dd0 <= 0 ? '여행 중' : 'D-' + dd0 };
+      }
+    }
     var acts = (list[0][1].activities && list[0][1].activities.length ? list[0][1].activities : ['ski']).map(function (a) { return ACT_NAME[a] || getActivityMeta(a).shortLabel; }).join('+');
     var dd = Math.round((dt - dayInfo().today) / 86400000);
     return { label: (dt.getMonth() + 1) + '/' + dt.getDate() + ' (' + names[dt.getDay()] + ')', acts: acts, dd: dd === 0 ? '오늘' : 'D-' + dd };
@@ -175,19 +184,25 @@
   function quickLinks() {
     var L = [['tel:033-439-8490', 'phone', '매표소'], ['tel:1588-4888', 'phone', '리조트'], ['tel:033-439-7022', 'phone', '오션월드'], ['tel:033-439-8585', 'phone', '스노위'],
       ['js:openB1MallModal()', 'store', 'B1지하몰'], ['https://www.sonohotelsresorts.com/skiboard/guidemap', 'map', '지도'], ['https://www.sonohotelsresorts.com/skiboard/status', 'video', '캠·운영'], ['js:openVehicleModal()', 'car', '차량']];
-    return '<div class="sk-grid4">' + L.map(function (l) {
-      var inner = '<span class="sk-acc">' + I(l[1], 26) + '</span><span style="font-size:14px;font-weight:800">' + l[2] + '</span>';
-      var st = 'height:78px;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-decoration:none';
-      if (l[0].indexOf('js:') === 0) return '<button type="button" onclick="' + l[0].slice(3) + '" class="sk-ghost" style="' + st + '">' + inner + '</button>';
-      return '<a class="sk-btn sk-ghost" href="' + l[0] + '"' + (l[0].indexOf('http') === 0 ? ' target="_blank" rel="noopener noreferrer"' : '') + ' style="' + st + '">' + inner + '</a>';
+    return '<div class="sk-linkrow" role="list" aria-label="전화·바로가기">' + L.map(function (l) {
+      var inner = '<span class="sk-acc" style="display:flex">' + I(l[1], 16) + '</span><span>' + l[2] + '</span>';
+      if (l[0].indexOf('js:') === 0) return '<button type="button" role="listitem" onclick="' + l[0].slice(3) + '" class="sk-linkpill">' + inner + '</button>';
+      return '<a role="listitem" class="sk-linkpill" href="' + l[0] + '"' + (l[0].indexOf('http') === 0 ? ' target="_blank" rel="noopener noreferrer"' : '') + '>' + inner + '</a>';
     }).join('') + '</div>';
   }
+  function passState(m) {
+    var prof = (state.profiles && state.profiles[m]) || {}, f = !!prof.passCardPhoto, b = !!prof.passCardBackPhoto;
+    return f && b ? ['앞·뒤 등록됨', 'var(--sk-ok)'] : (f || b ? ['한쪽만 등록', '#F5C451'] : ['사진 넣기', 'var(--sk-sub)']);
+  }
   function passRow() {
-    return '<div class="sk-card" style="padding:14px 16px"><div class="sk-row" style="justify-content:space-between;margin-bottom:10px"><p class="sk-label" style="display:flex;align-items:center;gap:8px"><span class="sk-acc">' + I('id', 24) + '</span>시즌패스 크게 보기</p>' +
-      '<button type="button" onclick="openProfileModal(\'아빠\')" class="sk-ghost" style="height:40px;padding:0 12px;font-size:14px;font-weight:800">프로필</button></div>' +
-      '<div style="display:flex;justify-content:space-between;gap:6px">' + members().map(function (m) {
-        return '<button type="button" onclick="quickOpenMemberPass(\'' + esc(m) + '\')" class="sk-person on" aria-label="' + esc(m) + ' 시즌패스 보기">' + face(m, 56) + '<span>' + esc(m) + '</span></button>';
-      }).join('') + '</div></div>';
+    var ms = members(), comps = (typeof COMPANION_IDS !== 'undefined') ? COMPANION_IDS : [];
+    var card = function (m) { var st = passState(m);
+      return '<button type="button" onclick="quickOpenMemberPass(\'' + esc(m) + '\')" class="sk-passcard" aria-label="' + esc(m) + ' 시즌패스 크게 보기">' + face(m, 76) + '<span style="font-size:20px;font-weight:900">' + esc(m) + '</span><span style="font-size:13px;font-weight:800;color:' + st[1] + '">' + st[0] + '</span></button>'; };
+    var wide = function (m) { var st = passState(m);
+      return '<button type="button" onclick="quickOpenMemberPass(\'' + esc(m) + '\')" class="sk-passwide" aria-label="' + esc(m) + ' 시즌패스 크게 보기">' + face(m, 44) + '<span style="font-size:18px;font-weight:900">' + esc(m) + '</span><span style="flex:1"></span><span style="font-size:13px;font-weight:800;color:' + st[1] + '">' + st[0] + '</span></button>'; };
+    return '<div class="sk-card" style="padding:14px 16px;display:flex;flex-direction:column;gap:10px"><div class="sk-row" style="justify-content:space-between"><p class="sk-label" style="display:flex;align-items:center;gap:8px"><span class="sk-acc">' + I('id', 24) + '</span>시즌패스</p>' +
+      '<button type="button" onclick="openProfileModal(\'아빠\')" class="sk-ghost" style="height:40px;padding:0 12px;font-size:14px;font-weight:800">프로필 고치기</button></div>' +
+      '<div class="sk-grid2" style="gap:8px">' + ms.map(card).join('') + '</div>' + comps.map(wide).join('') + '</div>';
   }
   function noticeCard() {
     var n = (state.homeNotices || []).find(function (x) { return x.pinned; }) || (state.homeNotices || [])[0];
@@ -278,10 +293,10 @@
     var kidIds = getKidIdsList();
     if (entry) {
       rec = { date: entry.date, acts: normalizeEntryActivities(entry).slice(), kids: (entry.members || []).filter(function (k) { return kidIds.indexOf(k) >= 0; }), runs: runsOf(entry),
-        arrive: entry.arriveTime || '09:00', depart: entry.departSkiTime || '17:00', note: entry.note || '', editId: entry.id, original: entry };
+        arrive: entry.arriveTime || '09:00', depart: entry.departSkiTime || '17:00', note: entry.note || '', editId: entry.id, original: entry, mom: (entry.companions || []).indexOf('엄마') >= 0 };
       pendingDiaryPhotos = Array.isArray(entry.photos) ? entry.photos.slice() : [];
     } else {
-      rec = { date: date, acts: ['ski'], kids: kidIds.slice(), runs: {}, arrive: '09:00', depart: '17:00', note: '', editId: null, original: null };
+      rec = { date: date, acts: ['ski'], kids: kidIds.slice(), runs: {}, arrive: '09:00', depart: '17:00', note: '', editId: null, original: null, mom: !!(((state.schedules || {})[date] || {}).companions || []).length };
       pendingDiaryPhotos = [];
     }
   }
@@ -303,6 +318,7 @@
     renderRecord();
   };
   window.skinRecAct = function (id) { var i = rec.acts.indexOf(id); if (i >= 0) { if (rec.acts.length === 1) return showToast('활동을 하나는 골라 주세요.'); rec.acts.splice(i, 1); } else rec.acts.push(id); renderRecord(); };
+  window.skinRecMom = function () { rec.mom = !rec.mom; renderRecord(); };
   window.skinRecKid = function (k) { var i = rec.kids.indexOf(k); if (i >= 0) rec.kids.splice(i, 1); else rec.kids.push(k); renderRecord(); };
   window.skinRecRun = function (slope, delta) { var v = Math.max(0, (rec.runs[slope] || 0) + delta); if (v) rec.runs[slope] = v; else delete rec.runs[slope]; renderRecord(); };
   window.skinRecField = function (k, v) { if (rec) rec[k] = v; if (k === 'arrive' || k === 'depart') { var t = $('skinRecHours'); if (t) t.textContent = '총 ' + calcHoursNumber(rec.arrive, rec.depart) + '시간'; } };
@@ -320,6 +336,7 @@
     html += '<div class="sk-grid2">' + ACTIVITY_TYPES.map(function (a) { var on = rec.acts.indexOf(a.id) >= 0; return '<button type="button" onclick="skinRecAct(\'' + a.id + '\')" aria-pressed="' + on + '" class="sk-acttile' + (on ? ' on' : '') + '">' + I(a.id, 32) + '<span>' + esc(actName(a)) + '</span></button>'; }).join('') + '</div>';
     html += lbl(sk === 'sticker' ? '2. 누구랑?' : '누구랑 갔나요?', '아빠는 늘 포함');
     html += '<div style="display:flex;justify-content:space-around;gap:6px;flex-wrap:wrap"><div class="sk-person on" aria-label="아빠 (늘 포함)"><span style="position:relative">' + face('아빠') + '<span class="sk-check">' + I('check', 14, 3) + '</span></span><span>아빠</span></div>' +
+      '<button type="button" onclick="skinRecMom()" aria-pressed="' + !!rec.mom + '" class="sk-person' + (rec.mom ? ' on' : '') + '"><span style="position:relative">' + face('엄마') + '<span class="sk-check">' + I('check', 14, 3) + '</span></span><span>엄마</span></button>' +
       kidsMeta.map(function (k) { var on = rec.kids.indexOf(k.id) >= 0; return '<button type="button" onclick="skinRecKid(\'' + esc(k.id) + '\')" aria-pressed="' + on + '" class="sk-person' + (on ? ' on' : '') + '"><span style="position:relative">' + face(k.id) + '<span class="sk-check">' + I('check', 14, 3) + '</span></span><span>' + esc(k.id) + '</span></button>'; }).join('') + '</div>';
     if (rec.acts.indexOf('ski') >= 0) {
       html += lbl(sk === 'sticker' ? '3. 몇 번 탔어?' : '탄 슬로프', sk === 'night' ? '누를 때마다 +1' : '한 번 탈 때마다 +');
@@ -369,6 +386,8 @@
     if (saved) {
       if (!saved.photos || !saved.photos.length) saved.photos = photos;
       if (slopes.length) { saved.slopeRuns = {}; slopes.forEach(function (k) { saved.slopeRuns[k] = r.runs[k]; }); } else delete saved.slopeRuns;
+      saved.companions = r.mom ? ['엄마'] : [];
+      if (state.schedules && state.schedules[r.date]) state.schedules[r.date].companions = saved.companions.slice();
       saveState(); renderAll();
     }
     $('skinRecordSheet').classList.add('hidden'); document.body.style.overflow = ''; rec = null;

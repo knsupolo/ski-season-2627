@@ -13,7 +13,7 @@
   if (q.get('skin')) mem['VIVALDI_2627_SKIN_V1'] = q.get('skin');
   var d = new Date(), iso = function(x){ return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); };
   var ago = function(n){ var x = new Date(d); x.setDate(x.getDate()-n); return iso(x); }, ahead = function(n){ var x = new Date(d); x.setDate(x.getDate()+n); return iso(x); };
-  var sc = {}; sc[ahead(5)] = { status:'confirmed', activities:['ski','oceanworld'], kids:['첫째','둘째','셋째'] };
+  var sc = {}; sc[ahead(3)] = { status:'confirmed', activities:['ski'], sessions:['pm','night'], kids:['첫째','둘째','셋째'], companions:['엄마'], tripId:'trip_preview', tripDay:1, tripLen:2 }; sc[ahead(4)] = { status:'confirmed', activities:['oceanworld'], sessions:['am'], kids:['첫째','둘째','셋째'], companions:['엄마'], tripId:'trip_preview', tripDay:2, tripLen:2 };
   var fake = { lastUpdatedTs: Date.now() + 1e7, seasonLabel: '26/27 스키 시즌 정복', schedules: sc, homeNotices:[{id:'n1',text:'정설 시간(17:30~19:00) 전 슬로프 리프트 운행 중단 · 야간 19:00~23:00 운영',pinned:true}],
     diaries: [
       { id:'p1', date: ago(3), activities:['ski','oceanworld'], activityHours:{ski:5,oceanworld:3}, arriveTime:'09:00', departSkiTime:'17:00', hours:8, members:['첫째','둘째'], slopes:['발라드(초급)','블루스(초중급)'], slopeRuns:{'발라드(초급)':4,'블루스(초중급)':2}, photos:[], note:'미리보기용 가짜 기록' },
@@ -35,7 +35,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
 <style id="zg-inline">/* 확대 막기 (2026-12-29): 1배 고정·두 번 톡톡 확대 막기·가로 넘침 잘라 냄 */html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}body,a,button,input,select,textarea,label,summary,[role="button"]{touch-action:manipulation}@supports (overflow-x:clip){html,body{overflow-x:clip}}@supports not (overflow-x:clip){body{overflow-x:hidden}}</style>
 <script src="https://knsupolo.github.io/app-drawer/zoom-guard.js?v=1.0" async></script>
-  <title>[미리보기] 스키 시즌 정복 v7.2 | 가족 리조트 작전본부</title>
+  <title>[미리보기] 스키 시즌 정복 v7.3 | 가족 리조트 작전본부</title>
   <script src="https://unpkg.com/lucide@latest" defer></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
@@ -50,7 +50,7 @@
 <!-- 12/29 빠르게 열기: Tailwind 실시간 변환기(cdn) 대신 미리 만든 tw.css (만드는 법: README 참고) -->
 <link rel="stylesheet" href="tw.css?v=7.1">
 <!-- 12/30 폰 중심 화면 스타일 3종 (빼면 예전 화면) -->
-<link rel="stylesheet" href="skin.css?v=7.2.1">
+<link rel="stylesheet" href="skin.css?v=7.3.0">
 </head>
 <body data-theme="navy" class="antialiased">
   <div id="customWallpaperBg" class="hidden"></div>
@@ -367,17 +367,10 @@
             <span class="text-rose-400">일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span class="text-sky-400">토</span>
           </div>
           <div id="calendarGrid" class="grid grid-cols-7 gap-1 mt-1"></div>
-          <p class="text-[10px] text-t-muted text-center mt-2">💡 달력의 날짜를 누르면 스키·오션월드·스노위랜드·케이블카 일정을 예약·수정할 수 있습니다.</p>
+          <p class="text-[10px] text-t-muted text-center mt-2">💡 달력의 날짜를 누르면 당일치기나 1박 2일 일정을 넣고 고칠 수 있어요.</p>
           <div id="upcomingScheduleList" class="mt-3 pt-2.5 border-t border-slate-700/30 space-y-1.5"></div>
         </div>
 
-        <div class="glass-card rounded-2xl p-4 shadow-xl space-y-2.5">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center space-x-2"><i data-lucide="shield-check" class="w-5 h-5 text-indigo-400"></i><h2 class="text-sm font-black text-t-main">4인 가족 주력 장비 스펙</h2></div>
-            <span class="text-[10px] font-bold text-indigo-400 bg-indigo-500/15 px-2 py-0.5 rounded">현역 스펙</span>
-          </div>
-          <div id="gearSpecListBox" class="space-y-2.5"></div>
-        </div>
       </section>
 
       <!-- TAB 3: 혜택·가계부 -->
@@ -705,7 +698,7 @@
         <button type="button" onclick="closeCalendarScheduleModal()" class="w-8 h-8 rounded-lg sub-box flex items-center justify-center text-t-muted">✕</button>
       </div>
       <div class="space-y-1.5">
-        <label class="text-[11px] font-black text-t-sub block">1) 출격 상태 선택 (완료 선택 시 방문횟수 자동 반영)</label>
+        <label class="text-[11px] font-black text-t-sub block">1) 출격 상태 (완료를 고르면 방문 횟수에 들어가요)</label>
         <div class="grid grid-cols-3 gap-2">
           <button type="button" onclick="setCalModalStatus('planned')" id="calStBtn-planned" class="touch-btn rounded-xl text-xs font-black border">예정</button>
           <button type="button" onclick="setCalModalStatus('confirmed')" id="calStBtn-confirmed" class="touch-btn rounded-xl text-xs font-black border">출격 확정</button>
@@ -713,22 +706,23 @@
         </div>
       </div>
       <div class="space-y-1.5">
-        <label class="text-[11px] font-black text-t-sub block">2) 출격 활동 종류 (단독 또는 콤보 복수 선택)</label>
-        <div id="calModalActivitiesGrid" class="grid grid-cols-2 gap-1.5"></div>
+        <label class="text-[11px] font-black text-t-sub block">2) 며칠 다녀와요?</label>
+        <div id="calModalLenGrid" class="grid grid-cols-3 gap-2"></div>
+        <p id="calModalRangeText" style="font-size:14px;font-weight:900;text-align:center" class="text-t-main"></p>
+      </div>
+      <div class="space-y-1.5">
+        <label class="text-[11px] font-black text-t-sub block">3) 날마다 할 것 (활동 · 언제 타요)</label>
+        <div id="calModalDaysBox" class="space-y-2"></div>
       </div>
       <div class="space-y-1.5">
         <div class="flex items-center justify-between">
-          <label class="text-[11px] font-black text-t-sub">3) 동행 자녀 선택 (아빠 기본 포함)</label>
+          <label class="text-[11px] font-black text-t-sub">4) 함께 가요 (아빠 기본 포함)</label>
           <div class="space-x-2">
             <button type="button" onclick="setCalModalKidsSolo()" class="text-[10px] font-bold text-amber-400 underline">아빠 단독</button>
-            <button type="button" onclick="setCalModalKidsAll()" class="text-[10px] font-bold text-t-muted underline">3명 전원</button>
+            <button type="button" onclick="setCalModalKidsAll()" class="text-[10px] font-bold text-t-muted underline">모두</button>
           </div>
         </div>
-        <div id="calModalKidsGrid" class="grid grid-cols-3 gap-2"></div>
-      </div>
-      <div class="grid grid-cols-2 gap-2">
-        <div class="p-2 rounded-xl input-box space-y-1"><span class="text-[10px] font-bold text-sky-400 block">🚗 수원 출발 시각</span><input id="calModalDepartInput" type="time" class="w-full bg-transparent text-xs font-black text-t-main outline-none" /></div>
-        <div class="p-2 rounded-xl input-box space-y-1"><span class="text-[10px] font-bold text-emerald-400 block">🏠 집 도착 시각</span><input id="calModalArriveInput" type="time" class="w-full bg-transparent text-xs font-black text-t-main outline-none" /></div>
+        <div id="calModalKidsGrid" class="grid grid-cols-4 gap-2"></div>
       </div>
       <div><label class="text-[10px] font-bold text-t-muted block mb-1">일정 메모 (선택)</label><input id="calModalNoteInput" type="text" placeholder="예: 오전 스키 후 오후 오션월드 / 예약 시간" class="w-full input-box rounded-xl px-3 py-2 text-xs" /></div>
       <div class="grid grid-cols-3 gap-2 pt-1">
@@ -1043,8 +1037,8 @@
     <div class="bg-slate-800 border border-sky-500/40 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-bold text-center"><span id="toastMsg">저장되었습니다.</span></div>
   </div>
 
-  <script src="app.js?v=7.2.2"></script>
-  <script src="skin.js?v=7.2.1"></script>
+  <script src="app.js?v=7.3.0"></script>
+  <script src="skin.js?v=7.3.0"></script>
   <!-- 앱서랍으로 돌아가는 버튼 (모양은 app-drawer/drawer-button.js 한 곳에서 관리) -->
   <script src="https://knsupolo.github.io/app-drawer/drawer-button.js" defer></script>
 </body>

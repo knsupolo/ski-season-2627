@@ -173,3 +173,12 @@ body[data-skin="sticker"] .sk-chip.on { border-color:#2B3A55; box-shadow:0 3px 0
 /* 설정 안 화면 스타일 고르기 */
 .sk-pick { border-radius:16px; padding:10px 8px; text-align:center; font-weight:900; font-size:15px; border:2px solid transparent; display:flex; flex-direction:column; align-items:center; gap:6px; min-height:84px; justify-content:center; }
 .sk-pick.on { outline:3px solid #38BDF8; outline-offset:2px; }
+
+/* v7.3 첫 화면: 시즌패스 크게 + 전화·바로가기 작게 한 줄 */
+.sk-passcard { min-height:156px; border-radius:18px; border:var(--sk-bw) solid var(--sk-line); background:var(--sk-soft); color:var(--sk-text); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:12px 6px; font-family:inherit; }
+.sk-passwide { min-height:62px; border-radius:16px; border:var(--sk-bw) dashed var(--sk-line); background:var(--sk-soft); color:var(--sk-text); display:flex; align-items:center; gap:12px; padding:0 14px; font-family:inherit; width:100%; }
+.sk-passcard:active, .sk-passwide:active { transform:scale(.97); }
+.sk-linkrow { display:flex; gap:6px; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; margin:0 -16px; padding:2px 16px; }
+.sk-linkrow::-webkit-scrollbar { display:none; }
+.sk-linkpill { flex-shrink:0; height:40px; padding:0 12px; border-radius:20px; border:var(--sk-bw) solid var(--sk-line); background:var(--sk-card); color:var(--sk-text); display:flex; align-items:center; gap:6px; font-size:14px; font-weight:800; white-space:nowrap; text-decoration:none; font-family:inherit; }
+body[data-skin="sticker"] .sk-passcard { box-shadow:0 4px 0 #2B3A55; }
