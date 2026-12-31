@@ -26,7 +26,7 @@
   <div id="customWallpaperBg" class="hidden"></div>
   <div id="customWallpaperOverlay" class="hidden"></div>
 
-  <!-- 전체 화면 가족 비밀번호 잠금 오버레이 -->
+  <!-- 전체 화면 비밀번호 잠금 오버레이 (12-31: 가족 앱과 같은 비밀번호) -->
   <div id="authLockOverlay" class="fixed inset-0 z-[100] bg-slate-950/98 backdrop-blur-xl flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-sky-500/30 rounded-3xl max-w-sm w-full p-6 space-y-5 shadow-2xl">
       <div class="text-center space-y-2">
@@ -50,11 +50,11 @@
           <input id="rememberDeviceCreate" type="checkbox" checked class="w-4 h-4 rounded accent-sky-500" />
           <span>이 기기 기억하기 (30일간 자동 로그인 유지)</span>
         </label>
-        <button type="submit" id="createPwSubmitBtn" class="touch-btn w-full rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-sm shadow-lg active:scale-95 transition">가족 비밀번호 만들기 및 입장</button>
+        <button type="submit" id="createPwSubmitBtn" class="touch-btn w-full rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-sm shadow-lg active:scale-95 transition">비밀번호 만들기 및 입장</button>
       </form>
       <form id="authLoginForm" onsubmit="submitLoginPassword(event)" class="hidden space-y-3">
         <div>
-          <label class="text-[11px] font-bold text-slate-300 block mb-1">가족 공용 비밀번호</label>
+          <label class="text-[11px] font-bold text-slate-300 block mb-1">비밀번호</label>
           <input id="loginPwInput" type="password" required placeholder="비밀번호를 입력하세요" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-3 text-sm text-white focus:border-sky-400 outline-none" />
         </div>
         <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer py-1">
@@ -881,16 +881,12 @@
       </div>
       <div class="p-3 rounded-xl bg-sky-500/10 border border-sky-500/30 space-y-2.5">
         <div class="flex items-center justify-between">
-          <label class="text-[11px] font-black text-sky-400 flex items-center space-x-1"><i data-lucide="shield-alert" class="w-3.5 h-3.5"></i><span>가족 비밀번호 보안 & 기기 잠금</span></label>
+          <label class="text-[11px] font-black text-sky-400 flex items-center space-x-1"><i data-lucide="shield-alert" class="w-3.5 h-3.5"></i><span>비밀번호 & 기기 잠금</span></label>
           <button type="button" onclick="logoutCurrentDevice()" class="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300 text-[10px] font-black active:scale-95">이 기기 로그아웃</button>
         </div>
         <div class="space-y-1.5">
-          <input id="changePwCurrentInput" type="password" placeholder="현재 비밀번호" class="w-full input-box rounded-xl px-3 py-2 text-xs" />
-          <div class="flex space-x-1.5">
-            <input id="changePwNewInput" type="password" minlength="6" placeholder="새 비밀번호 (6자 이상)" class="flex-1 input-box rounded-xl px-3 py-2 text-xs" />
-            <button type="button" onclick="submitChangePassword()" class="touch-btn px-3 rounded-xl bg-sky-500 text-slate-950 font-black text-xs shrink-0 active:scale-95">변경</button>
-          </div>
-          <p class="text-[10px] text-t-muted">※ 비밀번호 변경 시 로그인된 다른 모든 기기의 세션이 자동 해제됩니다.</p>
+          <p class="text-[11px] text-t-main leading-relaxed">🔑 이 앱은 가족 앱과 같은 <b>비밀번호</b>로 열려요.</p>
+          <p class="text-[10px] text-t-muted leading-relaxed">비밀번호는 논술홈런·챙김이·영단어 저금통의 부모 설정이나 별정원 공부방 어른 메뉴에서 바꿔요. 한 곳에서 바꾸면 모든 가족 앱이 같이 바뀌어요.</p>
         </div>
       </div>
 
@@ -1007,7 +1003,8 @@
     <div class="bg-slate-800 border border-sky-500/40 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-bold text-center"><span id="toastMsg">저장되었습니다.</span></div>
   </div>
 
-  <script src="app.js?v=7.3.0"></script>
+  <script src="fam-sso.js?v=1.0"></script>  <!-- 12-31 가족 앱과 같은 비밀번호 -->
+  <script src="app.js?v=7.4.0"></script>
   <script src="skin.js?v=7.3.1"></script>
   <!-- 앱서랍으로 돌아가는 버튼 (모양은 app-drawer/drawer-button.js 한 곳에서 관리) -->
   <script src="https://knsupolo.github.io/app-drawer/drawer-button.js" defer></script>

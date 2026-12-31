@@ -495,7 +495,7 @@ function showLockScreen(mode, remainSeconds = 0) {
     document.getElementById('authCreateForm').classList.remove('hidden');
   } else if (mode === 'login') {
     document.getElementById('authTitleText').textContent = '가족 스키 작전본부 잠금';
-    document.getElementById('authSubtitleText').textContent = '가족 공용 비밀번호를 입력해 주세요.';
+    document.getElementById('authSubtitleText').textContent = '가족 앱과 같은 비밀번호를 넣어 주세요.';
     document.getElementById('authLoginForm').classList.remove('hidden');
     if (remainSeconds > 0) showAuthError('', remainSeconds);
   } else if (mode === 'offline') {
@@ -538,6 +538,8 @@ async function initAuthGate() {
     })();
     return;
   }
+  // 12-31 이 기기에서 다른 가족 앱에 들어와 있으면 비밀번호 없이 바로 열어요
+  if (await trySilentFamilyLogin()) return;
   try {
     const statusRes = await postToGasApi({ action: 'STATUS' });
     if (!statusRes || statusRes.ok === false) return showLockScreen('offline');
@@ -575,7 +577,7 @@ async function submitCreatePassword(e) {
     document.getElementById('createPwInput1').value = ''; document.getElementById('createPwInput2').value = '';
     if (!res || !res.ok) showAuthError(res?.error || '비밀번호 생성에 실패했습니다.');
     else { saveStoredSessionToken(res.token, res.expiresAt, remember); await unlockAndBootApp(true); showToast('🔐 가족 공용 비밀번호가 설정되었습니다!'); }
-  } catch (err) { showAuthError('서버 통신 오류가 발생했습니다.'); } finally { btn.disabled = false; btn.textContent = '가족 비밀번호 만들기 및 입장'; }
+  } catch (err) { showAuthError('서버 통신 오류가 발생했습니다.'); } finally { btn.disabled = false; btn.textContent = '비밀번호 만들기 및 입장'; }
 }
 
 async function submitLoginPassword(e) {
@@ -584,11 +586,27 @@ async function submitLoginPassword(e) {
   if (!pw) return;
   const btn = document.getElementById('loginPwSubmitBtn'); btn.disabled = true; btn.textContent = '확인 중...';
   try {
-    const res = await postToGasApi({ action: 'LOGIN', password: pw });
+    // 12-31 가족 앱과 같은 비밀번호: 가족앱 서버에서 통행증을 받아 이 앱 서버에 내요
+    let tickets;
+    try { tickets = await FamSSO.withPassword('ski', pw, remember); }
+    catch (err) { document.getElementById('loginPwInput').value = ''; return showAuthError(err.message || '비밀번호가 맞지 않아요.'); }
+    const res = await postToGasApi({ action: 'SSO_LOGIN', ticket: tickets.ski });
     document.getElementById('loginPwInput').value = '';
-    if (!res || !res.ok) showAuthError(res?.error || '비밀번호가 일치하지 않습니다.', res?.locked ? res.remainSeconds : 0);
+    if (!res || !res.ok) showAuthError(res?.error || '들어가지 못했어요. 다시 해 주세요.');
     else { saveStoredSessionToken(res.token, res.expiresAt, remember); await unlockAndBootApp(true); showToast('🔓 잠금이 해제되었습니다.'); }
   } catch (err) { showAuthError('서버와 연결할 수 없습니다.'); } finally { btn.disabled = false; btn.textContent = '잠금 해제'; }
+}
+// 12-31 다른 가족 앱 입장권으로 조용히 들어가기 (없거나 끝났으면 false → 잠금 화면)
+async function trySilentFamilyLogin() {
+  try {
+    if (!window.FamSSO) return false;
+    const tickets = await FamSSO.silent('ski');
+    if (!tickets || !tickets.ski) return false;
+    const res = await postToGasApi({ action: 'SSO_LOGIN', ticket: tickets.ski });
+    if (!res || !res.ok) return false;
+    saveStoredSessionToken(res.token, res.expiresAt, true); await unlockAndBootApp(true);
+    return true;
+  } catch (e) { return false; }
 }
 
 function lockAppImmediately() { if (isAppUnlocked && isDirty()) pushToGasCloud(false); hideAuthError(); showLockScreen('login', 0); showToast('🔒 화면이 잠겼습니다.'); }
