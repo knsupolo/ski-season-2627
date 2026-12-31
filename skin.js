@@ -81,7 +81,7 @@
   function memberColor(m) { if (m === '엄마') return '#10B981'; var i = members().indexOf(m); return PEOPLE_COLORS[(i < 0 ? 0 : i) % PEOPLE_COLORS.length]; }
   function face(m, sz) {
     var prof = (state.profiles && state.profiles[m]) || {};
-    var ch = m === '아빠' ? '빠' : (/째$/.test(m) ? m.charAt(0) : m.slice(-1));   // 첫째→첫, 하민→민
+    var ch = m === '아빠' ? '빠' : m === '엄마' ? '엄' : (/째$/.test(m) ? m.charAt(0) : m.slice(-1));   // 첫째→첫, 하민→민
     var inner = prof.avatarPhoto ? '<img src="' + prof.avatarPhoto + '" alt="">' : esc(ch);
     return '<span class="sk-face" style="background:' + memberColor(m) + (sz ? ';width:' + sz + 'px;height:' + sz + 'px;border-radius:' + (sz / 2) + 'px;font-size:' + Math.round(sz * .36) + 'px' : '') + '">' + inner + '</span>';
   }
